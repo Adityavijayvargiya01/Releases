@@ -15,6 +15,7 @@ import {
 import { ReleaseCard } from "@/components/release-card"
 import { RepoForm } from "@/components/repo-form"
 import { SavedRepos } from "@/components/saved-repos"
+import { ThemePicker, type ThemeId, THEMES } from "@/components/theme-picker"
 import { TimelineSkeleton } from "@/components/timeline-skeleton"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -64,11 +65,29 @@ export function ReleasesView() {
   const [booted, setBooted] = useState(false)
   const [descriptionClamped, setDescriptionClamped] = useState(false)
   const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const [theme, setTheme] = useState<ThemeId>("blue")
   const mounted = useMounted()
 
   const abortRef = useRef<AbortController | null>(null)
   const bootedRef = useRef(false)
   const savedRepos = useSavedRepos()
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const storedTheme = window.localStorage.getItem("releases-theme")
+      if (THEMES.some((option) => option.id === storedTheme)) {
+        const nextTheme = storedTheme as ThemeId
+        setTheme(nextTheme)
+        document.documentElement.dataset.theme = nextTheme
+      }
+    })
+  }, [])
+
+  function handleThemeChange(nextTheme: ThemeId) {
+    setTheme(nextTheme)
+    document.documentElement.dataset.theme = nextTheme
+    window.localStorage.setItem("releases-theme", nextTheme)
+  }
 
   const activeKey =
     data ? repoCompareKey({ owner: data.repo.owner, repo: data.repo.repo }) : null
@@ -259,8 +278,7 @@ export function ReleasesView() {
   return (
     <div className="flex min-h-dvh flex-col">
       <main className="flex w-full flex-1">
-        {hasSidebar ? (
-          <aside className="sticky top-6 hidden h-[calc(100dvh-1.5rem)] w-72 shrink-0 self-start flex-col px-5 pb-3 lg:flex">
+        <aside className="sticky top-6 hidden h-[calc(100dvh-1.5rem)] w-72 shrink-0 self-start flex-col px-5 pb-3 lg:flex">
             <div className="flex-1 overflow-y-auto">
               <SavedRepos {...savedReposProps} variant="sidebar" />
             </div>
@@ -270,7 +288,7 @@ export function ReleasesView() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="X — @adityavijay01"
-                className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#466a9c] transition-colors hover:bg-[#466a9c]/10"
+                className="inline-flex items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
               >
                 <XLogo weight="duotone" className="size-6" aria-hidden />
               </a>
@@ -279,24 +297,27 @@ export function ReleasesView() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub — Adityavijayvargiya01"
-                className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#466a9c] transition-colors hover:bg-[#466a9c]/10"
+                className="inline-flex items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
               >
                 <GithubLogo weight="duotone" className="size-6" aria-hidden />
               </a>
             </div>
             <div className="flex shrink-0 items-center gap-3 px-3 py-3 text-foreground">
-              <Image
-                src="/icon.svg"
-                alt=""
-                width={32}
-                height={32}
-                className="size-6 shrink-0 rounded-[6px] shadow-sm"
-                unoptimized
-              />
+              <svg
+                viewBox="0 0 256 256"
+                aria-hidden
+                className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
+              >
+                <rect width="256" height="256" rx="56" fill="currentColor" />
+                <path
+                  fill="var(--primary-foreground)"
+                  d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
+                />
+              </svg>
               <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
+              <ThemePicker value={theme} onChange={handleThemeChange} />
             </div>
           </aside>
-        ) : null}
 
         <div className="min-w-0 flex-1 px-4 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">

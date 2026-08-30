@@ -93,6 +93,74 @@
   --sidebar-ring: oklch(0.67 0.055 235);
 }
 
+/* Alternate palettes override the same semantic tokens used throughout the UI. */
+:root[data-theme="sage"] {
+  --background: #e6f2dd;
+  --foreground: #26352f;
+  --card: #f8fcf3;
+  --card-foreground: #26352f;
+  --popover: #fbfdf8;
+  --popover-foreground: #26352f;
+  --primary: #659287;
+  --primary-foreground: #f8fcf3;
+  --secondary: #88bda4;
+  --secondary-foreground: #26352f;
+  --muted: #dcecdf;
+  --muted-foreground: #547067;
+  --accent: #d5e9d9;
+  --accent-foreground: #26352f;
+  --border: #b1d3b9;
+  --input: #b1d3b9;
+  --ring: #88bda4;
+  --chart-1: #659287;
+  --chart-2: #88bda4;
+  --chart-3: #b1d3b9;
+  --chart-4: #42695f;
+  --chart-5: #e6f2dd;
+  --sidebar: #f8fcf3;
+  --sidebar-foreground: #26352f;
+  --sidebar-primary: #659287;
+  --sidebar-primary-foreground: #f8fcf3;
+  --sidebar-accent: #dcecdf;
+  --sidebar-accent-foreground: #26352f;
+  --sidebar-border: #b1d3b9;
+  --sidebar-ring: #88bda4;
+}
+
+:root[data-theme="terracotta"] {
+  --background: #ffe1af;
+  --foreground: #4a382d;
+  --card: #fffaf2;
+  --card-foreground: #4a382d;
+  --popover: #fffaf2;
+  --popover-foreground: #4a382d;
+  --primary: #b77466;
+  --primary-foreground: #fffaf2;
+  --secondary: #e2b59a;
+  --secondary-foreground: #4a382d;
+  --muted: #f5d8b4;
+  --muted-foreground: #806858;
+  --accent: #f7cfaa;
+  --accent-foreground: #4a382d;
+  --border: #e2b59a;
+  --input: #e2b59a;
+  --ring: #b77466;
+  --chart-1: #b77466;
+  --chart-2: #e2b59a;
+  --chart-3: #957c62;
+  --chart-4: #705342;
+  --chart-5: #ffe1af;
+  --sidebar: #fffaf2;
+  --sidebar-foreground: #4a382d;
+  --sidebar-primary: #b77466;
+  --sidebar-primary-foreground: #fffaf2;
+  --sidebar-accent: #f5d8b4;
+  --sidebar-accent-foreground: #4a382d;
+  --sidebar-border: #e2b59a;
+  --sidebar-ring: #b77466;
+}
+
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
