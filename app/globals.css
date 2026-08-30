@@ -1,0 +1,328 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Palette — Color Hunt #3368A0 / #66A3BF / #C8DFDB / #F2EFE7 (fixed theme)
+ *   #C8DFDB pale mint   → background
+ *   #F2EFE7 cream       → cards, popover (lightest surface)
+ *   #3368A0 deep blue   → primary, ink accents
+ *   #66A3BF steel blue  → ring, chart, accent wash
+ * Dark mode is intentionally disabled: the `dark:` variant never matches.
+ */
+@custom-variant dark (&:is(.theme-disabled *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-jakarta: var(--font-jakarta);
+  --font-display: var(--font-display);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(0.885 0.025 175); /* #C8DFDB pale mint */
+  --foreground: oklch(0.24 0.035 258); /* deep blue-charcoal ink */
+  --card: oklch(0.955 0.011 95); /* #F2EFE7 cream */
+  --card-foreground: oklch(0.24 0.035 258);
+  --popover: oklch(0.96 0.011 95); /* cream, lightest surface */
+  --popover-foreground: oklch(0.24 0.035 258);
+  --primary: oklch(0.52 0.09 257); /* #3368A0 */
+  --primary-foreground: oklch(0.955 0.011 95); /* cream */
+  --secondary: oklch(0.86 0.035 215); /* light steel-blue wash */
+  --secondary-foreground: oklch(0.3 0.055 257);
+  --muted: oklch(0.92 0.02 172); /* lighter mint for chips on cards */
+  --muted-foreground: oklch(0.47 0.04 255);
+  --accent: oklch(0.9 0.028 213); /* steel hover wash on cream */
+  --accent-foreground: oklch(0.3 0.055 257);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.78 0.038 210); /* steel hairline, visible on mint + cream */
+  --input: oklch(0.78 0.038 210);
+  --ring: oklch(0.67 0.055 235); /* #66A3BF */
+  --chart-1: oklch(0.52 0.09 257); /* #3368A0 */
+  --chart-2: oklch(0.67 0.055 235); /* #66A3BF */
+  --chart-3: oklch(0.885 0.025 175); /* #C8DFDB */
+  --chart-4: oklch(0.38 0.07 258); /* deep blue */
+  --chart-5: oklch(0.955 0.011 95); /* #F2EFE7 */
+  --radius: 0.625rem;
+  --sidebar: oklch(0.955 0.011 95);
+  --sidebar-foreground: oklch(0.24 0.035 258);
+  --sidebar-primary: oklch(0.52 0.09 257);
+  --sidebar-primary-foreground: oklch(0.955 0.011 95);
+  --sidebar-accent: oklch(0.92 0.02 172);
+  --sidebar-accent-foreground: oklch(0.3 0.055 257);
+  --sidebar-border: oklch(0.78 0.038 210);
+  --sidebar-ring: oklch(0.67 0.055 235);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/*
+ * Motion tokens (transitions.dev-inspired).
+ * Signature expo-out easing with a gentle rise for entrances.
+ */
+:root {
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.6s var(--ease-expo) both;
+}
+
+.animate-fade {
+  animation: fade-in 0.45s var(--ease-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-fade {
+    animation: none;
+  }
+  .release-card-body {
+    transition: none;
+  }
+}
+
+/* Release notes prose styling (markdown bodies from the GitHub API). */
+.release-notes {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: color-mix(in oklch, var(--foreground) 92%, transparent);
+  overflow-wrap: break-word;
+}
+
+.release-notes > :first-child {
+  margin-top: 0;
+}
+
+.release-notes > :last-child {
+  margin-bottom: 0;
+}
+
+.release-notes p,
+.release-notes ul,
+.release-notes ol,
+.release-notes blockquote,
+.release-notes pre,
+.release-notes table,
+.release-notes details {
+  margin: 0.75em 0;
+}
+
+.release-notes h1,
+.release-notes h2,
+.release-notes h3,
+.release-notes h4,
+.release-notes h5,
+.release-notes h6 {
+  margin: 1.35em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.release-notes h1 {
+  font-size: 1.2em;
+}
+
+.release-notes h2 {
+  font-size: 1.1em;
+}
+
+.release-notes h3,
+.release-notes h4,
+.release-notes h5,
+.release-notes h6 {
+  font-size: 1em;
+}
+
+.release-notes ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+
+.release-notes ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+
+.release-notes li {
+  margin: 0.25em 0;
+}
+
+.release-notes li > ul,
+.release-notes li > ol {
+  margin: 0.25em 0;
+}
+
+.release-notes li::marker {
+  color: var(--muted-foreground);
+}
+
+.release-notes code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  background: var(--muted);
+  border-radius: 6px;
+  padding: 0.15em 0.4em;
+}
+
+.release-notes pre {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.85em 1em;
+  overflow-x: auto;
+  font-size: 0.82em;
+  line-height: 1.6;
+}
+
+.release-notes pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 1em;
+}
+
+.release-notes blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1em;
+  color: var(--muted-foreground);
+}
+
+.release-notes a {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--foreground) 35%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 150ms var(--ease-smooth);
+}
+
+.release-notes a:hover {
+  text-decoration-color: var(--foreground);
+}
+
+.release-notes table {
+  display: block;
+  width: 100%;
+  max-width: fit-content;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.84em;
+}
+
+.release-notes th,
+.release-notes td {
+  border: 1px solid var(--border);
+  padding: 0.4em 0.75em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.release-notes th {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+.release-notes img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.release-notes hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.4em 0;
+}
+
+.release-notes input[type="checkbox"] {
+  margin-right: 0.45em;
+  accent-color: var(--primary);
+}
+
+.release-notes details summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.release-notes kbd {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.8em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+  background: var(--muted);
+}

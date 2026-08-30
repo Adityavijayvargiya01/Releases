@@ -1,0 +1,547 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react"
+import Image from "next/image"
+import {
+  ArrowClockwise,
+  BookmarkSimple,
+  CaretDown,
+  GithubLogo,
+  Star,
+  WarningCircle,
+  XLogo,
+} from "@phosphor-icons/react"
+
+import { ReleaseCard } from "@/components/release-card"
+import { RepoForm } from "@/components/repo-form"
+import { SavedRepos } from "@/components/saved-repos"
+import { TimelineSkeleton } from "@/components/timeline-skeleton"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
+import {
+  formatRepoName,
+  parseRepoInput,
+  repoCompareKey,
+  repoReleasesUrl,
+} from "@/lib/github-url"
+import { cn } from "@/lib/utils"
+import { formatCompactNumber } from "@/lib/format"
+import { useMounted } from "@/lib/use-mounted"
+import { useSavedRepos } from "@/lib/use-saved-repos"
+import type { ApiErrorPayload, ReleasesPage } from "@/lib/types"
+
+type Status = "idle" | "loading" | "success" | "error"
+
+const PER_PAGE = 20
+const CLIENT_REPO_TTL_MS = 5 * 60 * 1000
+
+// Session-scoped cache: flipping between bookmarked repos never re-hits the
+// API, and re-clicking the already-open repo is free. The server keeps its
+// own quota-aware cache; this just removes the round-trip entirely.
+const clientRepoCache = new Map<
+  string,
+  { data: ReleasesPage; storedAt: number }
+>()
+
+function rememberRepo(key: string, data: ReleasesPage) {
+  clientRepoCache.set(key, { data, storedAt: Date.now() })
+  if (clientRepoCache.size > 12) {
+    const oldest = [...clientRepoCache.entries()].sort(
+      (a, b) => a[1].storedAt - b[1].storedAt,
+    )[0]
+    if (oldest) clientRepoCache.delete(oldest[0])
+  }
+}
+
+export function ReleasesView() {
+  const [status, setStatus] = useState<Status>("idle")
+  const [data, setData] = useState<ReleasesPage | null>(null)
+  const [error, setError] = useState<ApiErrorPayload | null>(null)
+  const [inputValue, setInputValue] = useState("")
+  const [invalidInput, setInvalidInput] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [booted, setBooted] = useState(false)
+  const [descriptionClamped, setDescriptionClamped] = useState(false)
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const mounted = useMounted()
+
+  const abortRef = useRef<AbortController | null>(null)
+  const bootedRef = useRef(false)
+  const savedRepos = useSavedRepos()
+
+  const activeKey =
+    data ? repoCompareKey({ owner: data.repo.owner, repo: data.repo.repo }) : null
+
+  const loadRepo = useCallback(
+    async (input: string, options?: { force?: boolean }) => {
+      const parsed = parseRepoInput(input)
+      if (!parsed) {
+        setInvalidInput(true)
+        return
+      }
+      setInvalidInput(false)
+
+      const key = repoCompareKey(parsed)
+      if (!options?.force) {
+        const cached = clientRepoCache.get(key)
+        if (cached && Date.now() - cached.storedAt < CLIENT_REPO_TTL_MS) {
+          abortRef.current?.abort()
+          setData(cached.data)
+          setError(null)
+          setStatus("success")
+          window.history.replaceState(
+            null,
+            "",
+            `/?repo=${encodeURIComponent(formatRepoName(parsed))}`,
+          )
+          return
+        }
+      }
+
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      setStatus("loading")
+      setError(null)
+
+      try {
+        const response = await fetch(
+          `/api/releases?repo=${encodeURIComponent(formatRepoName(parsed))}&per_page=${PER_PAGE}`,
+          { signal: controller.signal },
+        )
+        const payload: unknown = await response.json()
+        if (!response.ok) {
+          setError(payload as ApiErrorPayload)
+          setStatus("error")
+          return
+        }
+        const page = payload as ReleasesPage
+        setData(page)
+        rememberRepo(key, page)
+        setStatus("success")
+        const name = formatRepoName(parsed)
+        window.history.replaceState(
+          null,
+          "",
+          `/?repo=${encodeURIComponent(name)}`,
+        )
+      } catch (cause) {
+        if (controller.signal.aborted) return
+        setError({
+          error:
+            cause instanceof Error
+              ? cause.message
+              : "Something went wrong while fetching releases.",
+          code: "network",
+        })
+        setStatus("error")
+      }
+    },
+    [],
+  )
+
+  const loadMore = useCallback(async () => {
+    if (!data || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const response = await fetch(
+        `/api/releases?repo=${encodeURIComponent(formatRepoName(data.repo))}&page=${data.page + 1}&per_page=${data.perPage}`,
+      )
+      const payload: unknown = await response.json()
+      if (!response.ok) {
+        setError(payload as ApiErrorPayload)
+        return
+      }
+      const next = payload as ReleasesPage
+      const known = new Set(data.releases.map((release) => release.id))
+      const merged: ReleasesPage = {
+        ...next,
+        releases: [
+          ...data.releases,
+          ...next.releases.filter((release) => !known.has(release.id)),
+        ],
+      }
+      setData(merged)
+      rememberRepo(repoCompareKey(data.repo), merged)
+    } catch {
+      setError({
+        error: "Could not load more releases. Check your connection and retry.",
+        code: "network",
+      })
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [data, loadingMore])
+
+  // Restore the repository from a ?repo= link on first paint. State updates
+  // are deferred to a microtask so the effect body stays render-clean.
+  useEffect(() => {
+    if (bootedRef.current) return
+    bootedRef.current = true
+    queueMicrotask(() => {
+      const repo = new URLSearchParams(window.location.search).get("repo")
+      if (repo) {
+        setInputValue(repo)
+        void loadRepo(repo)
+      }
+      setBooted(true)
+    })
+  }, [loadRepo])
+
+  useEffect(() => {
+    return () => abortRef.current?.abort()
+  }, [])
+
+  // Clamp repo header description to 2 lines by default; only genuinely
+  // overflowing descriptions become tappable to expand.
+  const description = data?.repo.description
+  const descriptionRef = useRef<HTMLButtonElement>(null)
+  // Reset expanded state when navigating to a different repo.
+  useEffect(() => {
+    setDescriptionExpanded(false)
+    setDescriptionClamped(false)
+  }, [description])
+  useEffect(() => {
+    if (!description || descriptionExpanded) return
+    const raf = requestAnimationFrame(() => {
+      const el = descriptionRef.current
+      if (!el) return
+      setDescriptionClamped(el.scrollHeight > el.clientHeight + 1)
+    })
+    const observer = new ResizeObserver(() => {
+      const el = descriptionRef.current
+      if (el) setDescriptionClamped(el.scrollHeight > el.clientHeight + 1)
+    })
+    if (descriptionRef.current) observer.observe(descriptionRef.current)
+    return () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+    }
+  }, [descriptionExpanded, description])
+
+  const saved = data
+    ? savedRepos.has(data.repo.owner, data.repo.repo)
+    : false
+
+  function handleSavedToggle() {
+    if (!data) return
+    if (savedRepos.has(data.repo.owner, data.repo.repo)) {
+      savedRepos.remove(data.repo.owner, data.repo.repo)
+      toast.success("Removed from bookmarks")
+    } else {
+      savedRepos.save(data.repo.owner, data.repo.repo)
+      toast.success("Added to bookmarks")
+    }
+  }
+
+  // The sidebar only exists once the user bookmarks at least one repo; until
+  // then the single centered column keeps the landing view focused.
+  const hasSidebar = mounted && savedRepos.repos.length > 0
+
+  const savedReposProps: ComponentProps<typeof SavedRepos> = {
+    repos: savedRepos.repos,
+    hydrated: mounted,
+    activeKey,
+    onOpen: (saved) => {
+      const name = formatRepoName(saved)
+      setInputValue(name)
+      void loadRepo(name)
+    },
+    onRemove: (saved) => {
+      savedRepos.remove(saved.owner, saved.repo)
+      toast.success("Removed from bookmarks")
+    },
+    onReorder: (fromIndex, toIndex) => savedRepos.reorder(fromIndex, toIndex),
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <main className="flex w-full flex-1 pb-24">
+        {hasSidebar ? (
+          <aside className="sticky top-6 hidden h-[calc(100dvh-1.5rem)] w-72 shrink-0 self-start flex-col px-5 pb-3 lg:flex">
+            <div className="flex-1 overflow-y-auto">
+              <SavedRepos {...savedReposProps} variant="sidebar" />
+            </div>
+            <div className="flex shrink-0 items-center gap-1 pl-1 pr-3 pb-1">
+              <a
+                href="https://x.com/adityavijay01"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X — @adityavijay01"
+                className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#466a9c] transition-colors hover:bg-[#466a9c]/10"
+              >
+                <XLogo weight="duotone" className="size-6" aria-hidden />
+              </a>
+              <a
+                href="https://github.com/Adityavijayvargiya01"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub — Adityavijayvargiya01"
+                className="inline-flex items-center justify-center rounded-lg p-1.5 text-[#466a9c] transition-colors hover:bg-[#466a9c]/10"
+              >
+                <GithubLogo weight="duotone" className="size-6" aria-hidden />
+              </a>
+            </div>
+            <div className="flex shrink-0 items-center gap-3 px-3 py-3 text-foreground">
+              <Image
+                src="/icon.svg"
+                alt=""
+                width={32}
+                height={32}
+                className="size-6 shrink-0 rounded-[6px] shadow-sm"
+                unoptimized
+              />
+              <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
+            </div>
+          </aside>
+        ) : null}
+
+        <div className="min-w-0 flex-1 px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl">
+            <section className="flex flex-col gap-8 pt-12 sm:pt-16">
+              <div className="animate-rise flex flex-col gap-3 text-center">
+                <h1 className="font-display font-bold text-3xl tracking-tight text-balance sm:text-4xl">
+                  GitHub Changelogs, beautifully readable
+                </h1>
+                <p className="mx-auto max-w-lg text-xs text-pretty leading-relaxed text-muted-foreground sm:text-sm">
+                  Many open-source projects skip a changelog page and publish
+                  release notes on GitHub instead. Introducing Releases, a fast,
+                  cached changelog viewer for any GitHub repository, with
+                  instant search, a clean release timeline, and bookmarks so you
+                  can track repos just the way you want.
+                </p>
+              </div>
+
+              {/* relative z-20: the .animate-rise fill creates stacking contexts on
+                  every section, so without this the release timeline below paints
+                  over the search dropdown (later DOM wins at equal z). */}
+              <div
+                className="animate-rise relative z-20"
+                style={{ animationDelay: "80ms" }}
+              >
+                <RepoForm
+                  value={inputValue}
+                  onChange={(value) => {
+                    setInputValue(value)
+                    setInvalidInput(false)
+                  }}
+                  onSubmit={loadRepo}
+                  loading={status === "loading"}
+                  invalid={invalidInput}
+                />
+                {invalidInput ? (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    That does not look like a GitHub repository. Try
+                    owner/repo or a github.com URL.
+                  </p>
+                ) : null}
+              </div>
+
+              {hasSidebar ? (
+                <div
+                  className="animate-rise lg:hidden"
+                  style={{ animationDelay: "140ms" }}
+                >
+                  <SavedRepos {...savedReposProps} variant="strip" />
+                </div>
+              ) : null}
+            </section>
+
+            <section
+              aria-live="polite"
+              aria-busy={status === "loading"}
+              className="mt-10"
+            >
+              {status === "loading" ? <TimelineSkeleton /> : null}
+
+              {status === "error" && error ? (
+                <div className="animate-fade flex flex-col gap-3">
+                  <Alert variant="destructive">
+                    <WarningCircle aria-hidden />
+                    <AlertTitle>Could not load releases</AlertTitle>
+                    <AlertDescription>
+                      {error.error}
+                      {error.code === "rate_limited" && error.resetAt ? (
+                        <> Resets {new Date(error.resetAt).toLocaleTimeString()}.</>
+                      ) : null}
+                    </AlertDescription>
+                  </Alert>
+                  {activeKey ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="self-start"
+                      onClick={() =>
+                        void loadRepo(inputValue || activeKey, { force: true })
+                      }
+                    >
+                      <ArrowClockwise aria-hidden />
+                      Retry
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {status === "idle" && booted ? (
+                <div className="animate-fade flex flex-col items-center gap-2 rounded-4xl border border-dashed border-border py-14 text-center">
+                  <p className="font-heading text-sm font-medium">
+                    No repository loaded yet
+                  </p>
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    Paste a GitHub repository link above, or pick one of the
+                    examples to see it in action.
+                  </p>
+                </div>
+              ) : null}
+
+              {status === "success" && data ? (
+                <div className="flex flex-col gap-6">
+                  <div className="animate-rise flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-4">
+                      <Image
+                        src={data.repo.ownerAvatarUrl}
+                        alt=""
+                        width={48}
+                        height={48}
+                        className="size-12 shrink-0 rounded-full ring-1 ring-foreground/10"
+                        unoptimized
+                      />
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <a
+                          href={data.repo.htmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="truncate font-jakarta text-lg font-bold tracking-tight hover:underline"
+                        >
+                          {formatRepoName(data.repo)}
+                        </a>
+                      {data.repo.description ? (
+                        <button
+                          ref={descriptionRef}
+                          type="button"
+                          onClick={() => {
+                            if (descriptionClamped || !descriptionExpanded) {
+                              // Re-check overflow on click; if truncated, toggle.
+                              const el = descriptionRef.current
+                              const isOverflowing = el
+                                ? el.scrollHeight > el.clientHeight + 1
+                                : descriptionClamped
+                              if (isOverflowing || descriptionExpanded) {
+                                setDescriptionExpanded((value) => !value)
+                              }
+                            }
+                          }}
+                          aria-expanded={
+                            descriptionClamped ? descriptionExpanded : undefined
+                          }
+                          title={
+                            !descriptionExpanded
+                              ? data.repo.description
+                              : undefined
+                          }
+                          className={cn(
+                            "text-left text-sm leading-relaxed text-muted-foreground transition-colors",
+                            !descriptionExpanded
+                              ? "line-clamp-2 hover:text-foreground"
+                              : "",
+                            !descriptionExpanded && "cursor-pointer",
+                          )}
+                        >
+                          {data.repo.description}
+                        </button>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          No description on GitHub.
+                        </p>
+                      )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground"
+                        title={`${data.repo.stars.toLocaleString()} stars on GitHub`}
+                      >
+                        <Star weight="fill" className="size-3.5" aria-hidden />
+                        {formatCompactNumber(data.repo.stars)}
+                      </span>
+                      <Button
+                        variant={saved ? "default" : "outline"}
+                        size="sm"
+                        className="rounded-full"
+                        aria-pressed={Boolean(saved)}
+                        onClick={handleSavedToggle}
+                      >
+                        <BookmarkSimple
+                          weight={saved ? "fill" : "regular"}
+                          aria-hidden
+                        />
+                        {saved ? "Bookmarked" : "Bookmark"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {data.releases.length === 0 ? (
+                    <div className="animate-fade flex flex-col items-center gap-2 rounded-4xl border border-dashed border-border py-14 text-center">
+                      <p className="font-heading text-sm font-medium">
+                        No releases yet
+                      </p>
+                      <p className="max-w-xs text-xs text-muted-foreground">
+                        This repository has not published any GitHub releases.{" "}
+                        <a
+                          href={repoReleasesUrl(data.repo)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline underline-offset-2"
+                        >
+                          Check on GitHub
+                        </a>
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="relative flex flex-col gap-6">
+                      {data.releases.map((release, index) => (
+                        <li
+                          key={release.id}
+                          className="relative pl-8 last:before:hidden before:absolute before:top-8 before:bottom-[-56px] before:left-[7px] before:w-px before:bg-border"
+                        >
+                          <span
+                            aria-hidden
+                            className="absolute top-6 left-0 size-[15px] rounded-full border-2 border-background bg-primary"
+                          />
+                          <ReleaseCard
+                            release={release}
+                            isLatest={index === 0}
+                            index={index}
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+
+                  {data.hasMore && data.releases.length > 0 ? (
+                    <Button
+                      variant="outline"
+                      className="mx-auto rounded-2xl"
+                      disabled={loadingMore}
+                      onClick={() => void loadMore()}
+                    >
+                      {loadingMore ? (
+                        <ArrowClockwise className="animate-spin" aria-hidden />
+                      ) : (
+                        <CaretDown aria-hidden />
+                      )}
+                      {loadingMore ? "Loading" : "Load more releases"}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+          </div>
+        </div>
+      </main>
+
+    </div>
+  )
+}
