@@ -258,7 +258,7 @@ export function ReleasesView() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="flex w-full flex-1 pb-24">
+      <main className="flex w-full flex-1 items-start pb-24">
         {hasSidebar ? (
           <aside className="sticky top-6 hidden h-[calc(100dvh-1.5rem)] w-72 shrink-0 self-start flex-col px-5 pb-3 lg:flex">
             <div className="flex-1 overflow-y-auto">
@@ -284,13 +284,13 @@ export function ReleasesView() {
                 <GithubLogo weight="duotone" className="size-6" aria-hidden />
               </a>
             </div>
-            <div className="flex shrink-0 items-center gap-3 px-3 py-3 text-foreground">
+            <div className="flex shrink-0 items-center gap-3 px-3 py-4 text-foreground">
               <Image
                 src="/icon.svg"
                 alt=""
                 width={32}
                 height={32}
-                className="size-6 shrink-0 rounded-[6px] shadow-sm"
+                className="size-8 shrink-0 rounded-[8px] shadow-sm"
                 unoptimized
               />
               <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
@@ -298,7 +298,7 @@ export function ReleasesView() {
           </aside>
         ) : null}
 
-        <div className="min-w-0 flex-1 px-4 sm:px-6">
+        <div className="min-w-0 flex-1 self-start px-4 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
             <section className="flex flex-col gap-8 pt-12 sm:pt-16">
               <div className="animate-rise flex flex-col gap-3 text-center">
