@@ -161,7 +161,7 @@ export function SavedRepos({
   return (
     <div
       aria-label="Bookmarks"
-      className="flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
+      className="flex snap-x snap-mandatory items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 lg:hidden"
       onDragEnd={clearDrag}
     >
       {repos.map((saved, index) => {
@@ -182,7 +182,7 @@ export function SavedRepos({
               { viewTransitionName: `bookmark-strip-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` } as unknown as React.CSSProperties
             }
             className={cn(
-              "group/chip relative inline-flex shrink-0 items-center rounded-full border text-sm transition-all duration-200 cursor-grab active:cursor-grabbing",
+              "group/chip relative inline-flex shrink-0 snap-start items-center rounded-full border text-sm transition-all duration-200 cursor-grab active:cursor-grabbing",
               isDragged && "opacity-40",
               isActive
                 ? "border-foreground/30 bg-card shadow-sm"
@@ -221,7 +221,7 @@ export function SavedRepos({
               type="button"
               onClick={() => onRemove(saved)}
               aria-label={`Remove ${name} from bookmarks`}
-              className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground sm:size-6 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X weight="bold" className="size-3.5" aria-hidden />
             </button>

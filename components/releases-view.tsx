@@ -398,8 +398,8 @@ export function ReleasesView() {
 
               {status === "success" && data ? (
                 <div className="flex flex-col gap-6">
-                  <div className="animate-rise flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-4">
+                  <div className="animate-rise flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                       <Image
                         src={data.repo.ownerAvatarUrl}
                         alt=""
@@ -458,7 +458,7 @@ export function ReleasesView() {
                       )}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-normal">
                       <span
                         className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground"
                         title={`${data.repo.stars.toLocaleString()} stars on GitHub`}
@@ -469,7 +469,7 @@ export function ReleasesView() {
                       <Button
                         variant={saved ? "default" : "outline"}
                         size="sm"
-                        className="rounded-full"
+                        className="h-10 rounded-full sm:h-8"
                         aria-pressed={Boolean(saved)}
                         onClick={handleSavedToggle}
                       >
@@ -523,7 +523,7 @@ export function ReleasesView() {
                   {data.hasMore && data.releases.length > 0 ? (
                     <Button
                       variant="outline"
-                      className="mx-auto rounded-2xl"
+                      className="mx-auto min-h-11 rounded-2xl sm:min-h-9"
                       disabled={loadingMore}
                       onClick={() => void loadMore()}
                     >

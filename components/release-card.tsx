@@ -59,7 +59,7 @@ export function ReleaseCard({
     >
       <div className="rounded-4xl bg-card text-card-foreground shadow-md ring-1 ring-foreground/5 transition-shadow duration-300 hover:shadow-lg">
         <div className="flex flex-col gap-3 p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2 sm:gap-x-4">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 {repo && onOpenRepo ? (
@@ -82,7 +82,7 @@ export function ReleaseCard({
                     </span>
                   </button>
                 ) : null}
-                <h3 className="truncate font-heading text-base font-semibold tracking-tight">
+                <h3 className="min-w-0 max-w-full truncate font-heading text-base font-semibold tracking-tight">
                   {title}
                 </h3>
                 {isNew ? <Badge>New</Badge> : null}
@@ -135,7 +135,7 @@ export function ReleaseCard({
               href={release.htmlUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground sm:size-8 transition-colors hover:bg-muted hover:text-foreground"
               aria-label={`View release ${title} on GitHub`}
             >
               <GithubLogo weight="fill" className="size-4" aria-hidden />

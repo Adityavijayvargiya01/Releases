@@ -267,7 +267,7 @@ export function RepoForm({
         <Button
           type="submit"
           disabled={!canSubmit(value, loading)}
-          className="h-11 rounded-2xl px-5"
+          className="h-11 w-full rounded-2xl px-5 sm:w-auto"
         >
           View releases
           <ArrowRight data-icon="inline-end" aria-hidden />
@@ -284,7 +284,7 @@ export function RepoForm({
               onSubmit(example)
             }}
             className={cn(
-              "rounded-full border border-border bg-card px-2.5 py-1 font-jakarta text-xs text-muted-foreground",
+              "min-h-9 rounded-full border border-border bg-card px-2.5 py-1.5 font-jakarta text-xs text-muted-foreground sm:min-h-7 sm:py-1",
               "transition-all duration-200 hover:border-foreground/25 hover:text-foreground",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               "disabled:pointer-events-none disabled:opacity-50",
