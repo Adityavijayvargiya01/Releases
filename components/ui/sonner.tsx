@@ -30,10 +30,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
         {
           "--normal-bg": "var(--primary)",
           "--normal-text": "var(--primary-foreground)",
-          "--normal-border": "var(--primary)",
+          "--normal-border": "oklch(0.955 0.011 95 / 0.18)",
           "--success-bg": "var(--primary)",
           "--success-text": "var(--primary-foreground)",
-          "--success-border": "var(--primary)",
+          "--success-border": "oklch(0.955 0.011 95 / 0.18)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
