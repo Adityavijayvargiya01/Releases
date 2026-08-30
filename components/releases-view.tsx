@@ -277,8 +277,8 @@ export function ReleasesView() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="flex w-full flex-1">
-        <aside className="sticky top-6 hidden h-[calc(100dvh-1.5rem)] w-72 shrink-0 self-start flex-col px-5 pb-3 lg:flex">
+      <main className="flex min-w-0 w-full flex-1 overflow-x-hidden lg:pl-72">
+        <aside className="fixed top-6 bottom-3 left-0 z-30 hidden w-72 shrink-0 flex-col px-5 pb-3 max-lg:hidden lg:flex">
             <div className="flex-1 overflow-y-auto">
               <SavedRepos {...savedReposProps} variant="sidebar" />
             </div>
