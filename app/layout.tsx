@@ -41,6 +41,18 @@ export const metadata: Metadata = {
       "Paste any GitHub repository and read its release notes in a clean, readable changelog timeline.",
     type: "website",
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Releases",
+    statusBarStyle: "default",
+  },
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
