@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { formatRepoName, repoCompareKey } from "@/lib/github-url"
-import type { ReleasesPage, SavedRepo } from "@/lib/types"
+import type { ReleasesPage, SavedRepo, UnseenRelease } from "@/lib/types"
 
 const POLL_MS = 5 * 60 * 1000
 const STAGGER_MS = 200
@@ -12,14 +12,22 @@ function publishedReleases(page: ReleasesPage) {
   return page.releases.filter((release) => !release.isDraft)
 }
 
-function countUnread(releases: ReleasesPage["releases"], lastSeenReleaseId?: number) {
-  if (lastSeenReleaseId == null) return 0
-  let count = 0
+function unseenFrom(
+  releases: ReleasesPage["releases"],
+  lastSeenReleaseId?: number,
+): UnseenRelease[] {
+  if (lastSeenReleaseId == null) return []
+  const next: UnseenRelease[] = []
   for (const release of releases) {
     if (release.id === lastSeenReleaseId) break
-    count += 1
+    next.push({
+      id: release.id,
+      tagName: release.tagName,
+      name: release.name,
+      publishedAt: release.publishedAt ?? release.createdAt,
+    })
   }
-  return count
+  return next
 }
 
 function showBrowserNotification(title: string, body: string, tag: string) {
@@ -97,11 +105,13 @@ export function useBookmarkUpdates({
             latestTagName: latest.tagName,
             latestName: latest.name,
             unreadCount: 0,
+            unseenReleases: [],
           })
           return
         }
 
-        const unreadCount = countUnread(releases, current.lastSeenReleaseId)
+        const unseenReleases = unseenFrom(releases, current.lastSeenReleaseId)
+        const unreadCount = unseenReleases.length
         const alreadyNotified = current.lastNotifiedReleaseId === latest.id
 
         patchRef.current(saved.owner, saved.repo, {
@@ -109,6 +119,7 @@ export function useBookmarkUpdates({
           latestTagName: latest.tagName,
           latestName: latest.name,
           unreadCount,
+          unseenReleases,
         })
 
         if (notifyRef.current && unreadCount > 0 && !alreadyNotified) {
