@@ -41,6 +41,13 @@ export interface ReleasesPage {
   hasMore: boolean
 }
 
+export interface UnseenRelease {
+  id: number
+  tagName: string
+  name: string | null
+  publishedAt: string | null
+}
+
 export interface SavedRepo {
   owner: string
   repo: string
@@ -51,6 +58,7 @@ export interface SavedRepo {
   latestTagName?: string
   latestName?: string | null
   unreadCount?: number
+  unseenReleases?: UnseenRelease[]
 }
 
 export type ApiErrorCode =
@@ -67,7 +75,7 @@ export interface ApiErrorPayload {
 }
 
 export interface RepoSearchResult {
-  fullName: string // "owner/repo"
+  fullName: string
   owner: string
   repo: string
   description: string | null
