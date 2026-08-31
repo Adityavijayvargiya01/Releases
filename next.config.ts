@@ -11,26 +11,13 @@ const appleTouchIconPaths = [
   "/apple-touch-icon-180x180-precomposed.png",
 ]
 
-const pngHeaders = [
-  { key: "Content-Type", value: "image/png" },
-  {
-    key: "Cache-Control",
-    value: "public, max-age=31536000, immutable",
-  },
-]
-
 const nextConfig: NextConfig = {
-  // Apple's docs: if no matching link tag, Safari probes these root filenames.
+  // Apple searches the site root for apple-touch-icon*.png when adding Favorites / Home Screen.
   // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
   async rewrites() {
-    return appleTouchIconPaths
-      .filter((source) => source !== "/apple-touch-icon.png")
-      .map((source) => ({ source, destination: "/apple-touch-icon.png" }))
-  },
-  async headers() {
     return appleTouchIconPaths.map((source) => ({
       source,
-      headers: pngHeaders,
+      destination: "/apple-icon",
     }))
   },
 }
