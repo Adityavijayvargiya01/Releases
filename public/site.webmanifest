@@ -1,0 +1,16 @@
+{
+  "name": "Releases",
+  "short_name": "Releases",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#466a9c",
+  "theme_color": "#466a9c",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

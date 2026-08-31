@@ -29,6 +29,7 @@ const exposure = localFont({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://releases.adityavijayvargiya.me"),
   title: {
     default: "Releases",
     template: "%s · Releases",
@@ -46,8 +47,15 @@ export const metadata: Metadata = {
       { url: "/favicon.ico", sizes: "48x48" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [
+      {
+        url: "/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
+  manifest: "/site.webmanifest",
   appleWebApp: {
     capable: true,
     title: "Releases",
