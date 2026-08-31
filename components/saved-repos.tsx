@@ -96,6 +96,7 @@ export function SavedRepos({
           const isDragged = draggedIndex === index
           const isOver =
             overIndex === index && draggedIndex !== null && draggedIndex !== index
+          const unread = Math.max(0, saved.unreadCount ?? 0)
           return (
             <div
               key={name.toLowerCase()}
@@ -132,15 +133,29 @@ export function SavedRepos({
                 aria-current={isActive ? "page" : undefined}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 pr-2 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
-                <Image
-                  src={`https://github.com/${saved.owner}.png`}
-                  alt=""
-                  width={20}
-                  height={20}
-                  className="size-5 shrink-0 rounded-full"
-                  unoptimized
-                />
+                <span className="relative shrink-0">
+                  <Image
+                    src={`https://github.com/${saved.owner}.png`}
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="size-5 rounded-full"
+                    unoptimized
+                  />
+                  {unread > 0 ? (
+                    <span
+                      aria-hidden
+                      className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-background"
+                    />
+                  ) : null}
+                </span>
                 <span className="truncate font-jakarta text-sm font-medium">{name}</span>
+                {unread > 0 ? (
+                  <span className="ml-auto shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                    {unread > 9 ? "9+" : unread}
+                    <span className="sr-only"> new releases</span>
+                  </span>
+                ) : null}
               </button>
               <button
                 type="button"
@@ -157,7 +172,6 @@ export function SavedRepos({
     )
   }
 
-  // Strip — compact single line, horizontally scrollable on small screens.
   return (
     <div
       aria-label="Bookmarks"
@@ -170,6 +184,7 @@ export function SavedRepos({
         const isDragged = draggedIndex === index
         const isOver =
           overIndex === index && draggedIndex !== null && draggedIndex !== index
+        const unread = Math.max(0, saved.unreadCount ?? 0)
         return (
           <div
             key={name.toLowerCase()}
@@ -207,15 +222,28 @@ export function SavedRepos({
               aria-pressed={isActive}
               className="inline-flex min-w-0 items-center gap-2 py-1.5 pr-1.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <Image
-                src={`https://github.com/${saved.owner}.png`}
-                alt=""
-                width={18}
-                height={18}
-                className="size-[18px] shrink-0 rounded-full"
-                unoptimized
-              />
+              <span className="relative shrink-0">
+                <Image
+                  src={`https://github.com/${saved.owner}.png`}
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="size-[18px] rounded-full"
+                  unoptimized
+                />
+                {unread > 0 ? (
+                  <span
+                    aria-hidden
+                    className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary ring-2 ring-background"
+                  />
+                ) : null}
+              </span>
               <span className="truncate font-jakarta text-xs">{name}</span>
+              {unread > 0 ? (
+                <span className="rounded-full bg-primary/15 px-1.5 font-mono text-[10px] font-semibold text-primary">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
