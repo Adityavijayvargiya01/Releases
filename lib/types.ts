@@ -45,6 +45,12 @@ export interface SavedRepo {
   owner: string
   repo: string
   savedAt: number
+  lastSeenReleaseId?: number
+  lastNotifiedReleaseId?: number
+  latestReleaseId?: number
+  latestTagName?: string
+  latestName?: string | null
+  unreadCount?: number
 }
 
 export type ApiErrorCode =

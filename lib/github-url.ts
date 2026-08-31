@@ -54,6 +54,18 @@ export function repoReleasesUrl({ owner, repo }: ParsedRepo): string {
   return `https://github.com/${owner}/${repo}/releases`
 }
 
+export function repoAtomUrl({ owner, repo }: ParsedRepo): string {
+  return `https://github.com/${owner}/${repo}/releases.atom`
+}
+
 export function repoCompareKey({ owner, repo }: ParsedRepo): string {
   return `${owner}/${repo}`.toLowerCase()
+}
+
+export function combinedFeedPath(repos: ParsedRepo[]): string {
+  const names = repos
+    .slice(0, 24)
+    .map((item) => formatRepoName(item))
+    .join(",")
+  return `/feed.xml?repos=${encodeURIComponent(names)}`
 }
