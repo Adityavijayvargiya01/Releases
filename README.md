@@ -8,6 +8,8 @@ Fast, cached changelog viewer for any GitHub repository with search, timeline, a
 - **Timeline** — releases as a vertical feed with expandable notes, badges, and GitHub links
 - **Search + URL** — `owner/repo` or `github.com` link, plus keyword search with autocomplete
 - **Bookmarks** — save repos, reorder by holding and dragging, stored in `localStorage`
+- **New-release alerts** — unread badges on bookmarks, `New` on unseen notes, optional browser notifications, and a tab title count
+- **Feeds** — copy a repo's GitHub Atom URL, or a combined `/feed.xml?repos=` feed of every bookmark
 - **Caching** — ETag/304, stale-while-revalidate, in-flight dedup, per-bucket rate-limit pause
 
 ## Stack
@@ -28,9 +30,20 @@ GITHUB_TOKEN=
 
 Create a fine-grained PAT with no scopes: https://github.com/settings/tokens
 
+A token is strongly recommended if you bookmark more than a couple of repositories. Background unread checks and the combined Atom feed both call the GitHub API.
+
 ## Routes
 - `GET /api/releases?repo=owner/repo&page=&per_page=` → `{ repo, releases, hasMore }`
 - `GET /api/search?q=` → `{ results }`
+- `GET /feed.xml?repos=owner/repo,owner/repo` → combined Atom feed of the latest releases
+
+## Notifications
+Bookmarks are stored only in this browser. Unread state is local:
+
+- The first successful check after bookmarking is treated as a baseline, so existing releases are not marked new.
+- Opening a bookmarked repo marks its latest release as seen.
+- Enable the bell to get a browser notification when a newer release appears while the tab is open or recently focused.
+- For updates when the app is closed, subscribe to the combined Atom feed or GitHub's own `releases.atom` in any feed reader.
 
 ## Project Structure
 ```

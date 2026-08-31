@@ -12,24 +12,23 @@ const EMPTY: SavedRepo[] = []
 let items: SavedRepo[] = EMPTY
 let initialized = false
 
+function isSavedRepo(item: unknown): item is SavedRepo {
+  if (typeof item !== "object" || item === null) return false
+  const value = item as SavedRepo
+  return (
+    typeof value.owner === "string" &&
+    typeof value.repo === "string" &&
+    typeof value.savedAt === "number"
+  )
+}
+
 function readStored(): SavedRepo[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.flatMap((item) => {
-      if (
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as SavedRepo).owner === "string" &&
-        typeof (item as SavedRepo).repo === "string" &&
-        typeof (item as SavedRepo).savedAt === "number"
-      ) {
-        return [item as SavedRepo]
-      }
-      return []
-    })
+    return parsed.filter(isSavedRepo)
   } catch {
     return []
   }
@@ -51,6 +50,12 @@ function persist() {
   } catch {
     // Storage can be unavailable (private mode, quota); saving is best-effort.
   }
+}
+
+function write(next: SavedRepo[]) {
+  items = next
+  persist()
+  emit()
 }
 
 function subscribe(listener: () => void) {
@@ -76,9 +81,7 @@ export function useSavedRepos() {
     ensureInit()
     const key = repoCompareKey({ owner, repo })
     if (items.some((item) => repoCompareKey(item) === key)) return
-    items = [{ owner, repo, savedAt: Date.now() }, ...items].slice(0, MAX_SAVED)
-    persist()
-    emit()
+    write([{ owner, repo, savedAt: Date.now() }, ...items].slice(0, MAX_SAVED))
   }, [])
 
   const remove = useCallback((owner: string, repo: string) => {
@@ -86,14 +89,20 @@ export function useSavedRepos() {
     const key = repoCompareKey({ owner, repo })
     const next = items.filter((item) => repoCompareKey(item) !== key)
     if (next === items) return
-    items = next
-    persist()
-    emit()
+    write(next)
   }, [])
 
   const has = useCallback(
     (owner: string, repo: string) =>
       repos.some(
+        (item) => repoCompareKey(item) === repoCompareKey({ owner, repo }),
+      ),
+    [repos],
+  )
+
+  const get = useCallback(
+    (owner: string, repo: string) =>
+      repos.find(
         (item) => repoCompareKey(item) === repoCompareKey({ owner, repo }),
       ),
     [repos],
@@ -112,10 +121,60 @@ export function useSavedRepos() {
     const next = [...items]
     const [moved] = next.splice(fromIndex, 1)
     next.splice(toIndex, 0, moved)
-    items = next
-    persist()
-    emit()
+    write(next)
   }, [])
 
-  return { repos, save, remove, has, reorder }
+  const patch = useCallback(
+    (owner: string, repo: string, update: Partial<SavedRepo>) => {
+      ensureInit()
+      const key = repoCompareKey({ owner, repo })
+      const index = items.findIndex((item) => repoCompareKey(item) === key)
+      if (index === -1) return
+      const next = items.slice()
+      next[index] = { ...items[index], ...update }
+      write(next)
+    },
+    [],
+  )
+
+  const markSeen = useCallback((owner: string, repo: string, releaseId: number) => {
+    ensureInit()
+    const key = repoCompareKey({ owner, repo })
+    const index = items.findIndex((item) => repoCompareKey(item) === key)
+    if (index === -1) return
+    const current = items[index]
+    if (
+      current.lastSeenReleaseId === releaseId &&
+      current.lastNotifiedReleaseId === releaseId &&
+      (current.unreadCount ?? 0) === 0
+    ) {
+      return
+    }
+    const next = items.slice()
+    next[index] = {
+      ...current,
+      lastSeenReleaseId: releaseId,
+      lastNotifiedReleaseId: releaseId,
+      latestReleaseId: current.latestReleaseId ?? releaseId,
+      unreadCount: 0,
+    }
+    write(next)
+  }, [])
+
+  const unreadTotal = repos.reduce(
+    (sum, item) => sum + Math.max(0, item.unreadCount ?? 0),
+    0,
+  )
+
+  return {
+    repos,
+    save,
+    remove,
+    has,
+    get,
+    reorder,
+    patch,
+    markSeen,
+    unreadTotal,
+  }
 }
