@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react"
 import { repoCompareKey } from "@/lib/github-url"
-import type { SavedRepo } from "@/lib/types"
+import type { SavedRepo, UnseenRelease } from "@/lib/types"
 
 const STORAGE_KEY = "github-releases:saved-repos"
 const MAX_SAVED = 24
@@ -12,14 +12,58 @@ const EMPTY: SavedRepo[] = []
 let items: SavedRepo[] = EMPTY
 let initialized = false
 
-function isSavedRepo(item: unknown): item is SavedRepo {
-  if (typeof item !== "object" || item === null) return false
+function optionalFiniteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined
+}
+
+function sanitizeUnseen(value: unknown): UnseenRelease[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const next: UnseenRelease[] = []
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) continue
+    const item = entry as UnseenRelease
+    if (typeof item.id !== "number" || !Number.isFinite(item.id)) continue
+    if (typeof item.tagName !== "string") continue
+    next.push({
+      id: item.id,
+      tagName: item.tagName,
+      name: typeof item.name === "string" ? item.name : null,
+      publishedAt: typeof item.publishedAt === "string" ? item.publishedAt : null,
+    })
+  }
+  return next
+}
+
+function sanitizeSavedRepo(item: unknown): SavedRepo | null {
+  if (typeof item !== "object" || item === null) return null
   const value = item as SavedRepo
-  return (
-    typeof value.owner === "string" &&
-    typeof value.repo === "string" &&
-    typeof value.savedAt === "number"
-  )
+  if (
+    typeof value.owner !== "string" ||
+    typeof value.repo !== "string" ||
+    typeof value.savedAt !== "number" ||
+    !Number.isFinite(value.savedAt)
+  ) {
+    return null
+  }
+  return {
+    owner: value.owner,
+    repo: value.repo,
+    savedAt: value.savedAt,
+    lastSeenReleaseId: optionalFiniteNumber(value.lastSeenReleaseId),
+    lastNotifiedReleaseId: optionalFiniteNumber(value.lastNotifiedReleaseId),
+    latestReleaseId: optionalFiniteNumber(value.latestReleaseId),
+    latestTagName: optionalString(value.latestTagName),
+    latestName:
+      value.latestName === null || typeof value.latestName === "string"
+        ? value.latestName
+        : undefined,
+    unreadCount: optionalFiniteNumber(value.unreadCount),
+    unseenReleases: sanitizeUnseen(value.unseenReleases),
+  }
 }
 
 function readStored(): SavedRepo[] {
@@ -28,7 +72,10 @@ function readStored(): SavedRepo[] {
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(isSavedRepo)
+    return parsed.flatMap((item) => {
+      const saved = sanitizeSavedRepo(item)
+      return saved ? [saved] : []
+    })
   } catch {
     return []
   }
@@ -88,7 +135,7 @@ export function useSavedRepos() {
     ensureInit()
     const key = repoCompareKey({ owner, repo })
     const next = items.filter((item) => repoCompareKey(item) !== key)
-    if (next === items) return
+    if (next.length === items.length) return
     write(next)
   }, [])
 
@@ -146,7 +193,8 @@ export function useSavedRepos() {
     if (
       current.lastSeenReleaseId === releaseId &&
       current.lastNotifiedReleaseId === releaseId &&
-      (current.unreadCount ?? 0) === 0
+      (current.unreadCount ?? 0) === 0 &&
+      (current.unseenReleases?.length ?? 0) === 0
     ) {
       return
     }
@@ -157,6 +205,7 @@ export function useSavedRepos() {
       lastNotifiedReleaseId: releaseId,
       latestReleaseId: current.latestReleaseId ?? releaseId,
       unreadCount: 0,
+      unseenReleases: [],
     }
     write(next)
   }, [])
