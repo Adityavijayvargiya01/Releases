@@ -28,8 +28,14 @@ import {
   repoReleasesUrl,
 } from "@/lib/github-url"
 import { cn } from "@/lib/utils"
+import {
+  recallRepo,
+  recallStaleRepo,
+  rememberRepo,
+} from "@/lib/client-repo-cache"
 import { formatCompactNumber } from "@/lib/format"
 import { useLastVisit } from "@/lib/use-last-visit"
+import { prefetchBookmarkedRepos } from "@/lib/prefetch-bookmarks"
 import { useMounted } from "@/lib/use-mounted"
 import { useSavedRepos } from "@/lib/use-saved-repos"
 import type { ApiErrorPayload, ReleasesPage } from "@/lib/types"
@@ -37,25 +43,6 @@ import type { ApiErrorPayload, ReleasesPage } from "@/lib/types"
 type Status = "idle" | "loading" | "success" | "error"
 
 const PER_PAGE = 20
-const CLIENT_REPO_TTL_MS = 5 * 60 * 1000
-
-// Session-scoped cache: flipping between bookmarked repos never re-hits the
-// API, and re-clicking the already-open repo is free. The server keeps its
-// own quota-aware cache; this just removes the round-trip entirely.
-const clientRepoCache = new Map<
-  string,
-  { data: ReleasesPage; storedAt: number }
->()
-
-function rememberRepo(key: string, data: ReleasesPage) {
-  clientRepoCache.set(key, { data, storedAt: Date.now() })
-  if (clientRepoCache.size > 12) {
-    const oldest = [...clientRepoCache.entries()].sort(
-      (a, b) => a[1].storedAt - b[1].storedAt,
-    )[0]
-    if (oldest) clientRepoCache.delete(oldest[0])
-  }
-}
 
 export function ReleasesView() {
   const [status, setStatus] = useState<Status>("idle")
@@ -105,22 +92,63 @@ export function ReleasesView() {
       setInvalidInput(false)
 
       const key = repoCompareKey(parsed)
+      const url = `/api/releases?repo=${encodeURIComponent(formatRepoName(parsed))}&per_page=${PER_PAGE}`
+      const syncUrl = () => {
+        window.history.replaceState(
+          null,
+          "",
+          `/?repo=${encodeURIComponent(formatRepoName(parsed))}`,
+        )
+      }
+
+      async function fetchPage(signal: AbortSignal): Promise<{
+        page: ReleasesPage | null
+        error: ApiErrorPayload | null
+      }> {
+        const response = await fetch(url, { signal })
+        const payload: unknown = await response.json()
+        if (!response.ok) {
+          return { page: null, error: payload as ApiErrorPayload }
+        }
+        return { page: payload as ReleasesPage, error: null }
+      }
+
       if (!options?.force) {
-        const cached = clientRepoCache.get(key)
-        if (cached && Date.now() - cached.storedAt < CLIENT_REPO_TTL_MS) {
+        // Tier 1: fresh memory — paint instantly, zero network.
+        const fresh = recallRepo(key)
+        if (fresh) {
           abortRef.current?.abort()
-          setData(cached.data)
+          setData(fresh)
           setError(null)
           setStatus("success")
-          window.history.replaceState(
-            null,
-            "",
-            `/?repo=${encodeURIComponent(formatRepoName(parsed))}`,
-          )
+          syncUrl()
+          return
+        }
+        // Tier 2: stale (expired memory or persisted disk) — paint now,
+        // refresh silently in the background. Repeat visits never stare at
+        // a skeleton.
+        const stale = recallStaleRepo(key)
+        if (stale) {
+          abortRef.current?.abort()
+          const controller = new AbortController()
+          abortRef.current = controller
+          setData(stale)
+          setError(null)
+          setStatus("success")
+          syncUrl()
+          try {
+            const { page } = await fetchPage(controller.signal)
+            if (!page || controller.signal.aborted) return
+            setData(page)
+            rememberRepo(key, page)
+          } catch {
+            // Stale view stays up; the next open retries the refresh.
+          }
           return
         }
       }
 
+      // Tier 3: cold — full loading state.
       abortRef.current?.abort()
       const controller = new AbortController()
       abortRef.current = controller
@@ -129,26 +157,16 @@ export function ReleasesView() {
       setError(null)
 
       try {
-        const response = await fetch(
-          `/api/releases?repo=${encodeURIComponent(formatRepoName(parsed))}&per_page=${PER_PAGE}`,
-          { signal: controller.signal },
-        )
-        const payload: unknown = await response.json()
-        if (!response.ok) {
-          setError(payload as ApiErrorPayload)
+        const { page, error } = await fetchPage(controller.signal)
+        if (!page) {
+          setError(error)
           setStatus("error")
           return
         }
-        const page = payload as ReleasesPage
         setData(page)
         rememberRepo(key, page)
         setStatus("success")
-        const name = formatRepoName(parsed)
-        window.history.replaceState(
-          null,
-          "",
-          `/?repo=${encodeURIComponent(name)}`,
-        )
+        syncUrl()
       } catch (cause) {
         if (controller.signal.aborted) return
         setError({
@@ -211,6 +229,14 @@ export function ReleasesView() {
       setBooted(true)
     })
   }, [loadRepo])
+
+  // Warm the session cache for bookmarked repos while the boot splash
+  // plays, so opening one later is instant. Fire-and-forget, no state.
+  useEffect(() => {
+    if (savedRepos.repos.length > 0) {
+      prefetchBookmarkedRepos(savedRepos.repos)
+    }
+  }, [savedRepos.repos])
 
   useEffect(() => {
     return () => abortRef.current?.abort()

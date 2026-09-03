@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 
 import { formatRepoName, repoCompareKey } from "@/lib/github-url"
+import { recallRepo, recallStaleRepo } from "@/lib/client-repo-cache"
 import { formatRelativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { ReleasesPage, SavedRepo } from "@/lib/types"
@@ -44,6 +45,32 @@ export function RecentUpdates({
     let cancelled = false
     const controller = new AbortController()
 
+    function toItem(saved: SavedRepo, page: ReleasesPage): UpdateItem | null {
+      const latest = page.releases[0]
+      if (!latest) return null
+      const publishedAt = latest.publishedAt ?? latest.createdAt
+      const publishedMs = publishedAt
+        ? new Date(publishedAt).getTime()
+        : Number.NaN
+      return {
+        key: repoCompareKey(saved),
+        saved,
+        publishedAt,
+        isNew:
+          lastVisit !== null &&
+          Number.isFinite(publishedMs) &&
+          publishedMs > lastVisit,
+      }
+    }
+
+    function sortItems(items: UpdateItem[]): UpdateItem[] {
+      return [...items].sort((a, b) => {
+        const ta = a.publishedAt ? new Date(a.publishedAt).getTime() : 0
+        const tb = b.publishedAt ? new Date(b.publishedAt).getTime() : 0
+        return tb - ta
+      })
+    }
+
     async function run() {
       setLoading(true)
       try {
@@ -52,7 +79,18 @@ export function RecentUpdates({
             const key = repoCompareKey(saved)
             const cached = latestCache.get(key)
             if (cached && Date.now() - cached.storedAt < FETCH_TTL_MS) {
-              return { saved, page: cached.data }
+              return { saved, page: cached.data, revalidate: false }
+            }
+            // Boot prefetch may have already warmed the full first page —
+            // reuse its latest release instead of fetching again.
+            const warmed = recallRepo(key)
+            if (warmed && warmed.releases.length > 0) {
+              return { saved, page: warmed, revalidate: false }
+            }
+            // Persisted disk entry: paint instantly, refresh below.
+            const stale = recallStaleRepo(key)
+            if (stale && stale.releases.length > 0) {
+              return { saved, page: stale, revalidate: true }
             }
             const response = await fetch(
               `/api/releases?repo=${encodeURIComponent(formatRepoName(saved))}&per_page=1`,
@@ -61,36 +99,48 @@ export function RecentUpdates({
             if (!response.ok) throw new Error(`Failed: ${key}`)
             const page = (await response.json()) as ReleasesPage
             latestCache.set(key, { data: page, storedAt: Date.now() })
-            return { saved, page }
+            return { saved, page, revalidate: false }
           }),
         )
         if (cancelled) return
         const next: UpdateItem[] = []
+        const refresh: SavedRepo[] = []
         for (const result of settled) {
           if (result.status !== "fulfilled") continue
-          const { saved, page } = result.value
-          const latest = page.releases[0]
-          if (!latest) continue
-          const publishedAt = latest.publishedAt ?? latest.createdAt
-          const publishedMs = publishedAt
-            ? new Date(publishedAt).getTime()
-            : Number.NaN
-          next.push({
-            key: repoCompareKey(saved),
-            saved,
-            publishedAt,
-            isNew:
-              lastVisit !== null &&
-              Number.isFinite(publishedMs) &&
-              publishedMs > lastVisit,
-          })
+          const { saved, page, revalidate } = result.value
+          const item = toItem(saved, page)
+          if (!item) continue
+          next.push(item)
+          if (revalidate) refresh.push(saved)
         }
-        next.sort((a, b) => {
-          const ta = a.publishedAt ? new Date(a.publishedAt).getTime() : 0
-          const tb = b.publishedAt ? new Date(b.publishedAt).getTime() : 0
-          return tb - ta
-        })
-        setItems(next)
+        setItems(sortItems(next))
+        // Silently refresh stale-painted rows so new-release dots stay
+        // accurate; failures keep the stale row in place.
+        if (refresh.length > 0) {
+          void Promise.allSettled(
+            refresh.map(async (saved) => {
+              try {
+                const response = await fetch(
+                  `/api/releases?repo=${encodeURIComponent(formatRepoName(saved))}&per_page=1`,
+                  { signal: controller.signal },
+                )
+                if (!response.ok || cancelled) return
+                const page = (await response.json()) as ReleasesPage
+                latestCache.set(repoCompareKey(saved), {
+                  data: page,
+                  storedAt: Date.now(),
+                })
+                const item = toItem(saved, page)
+                if (!item || cancelled) return
+                setItems((prev) =>
+                  sortItems(prev.map((row) => (row.key === item.key ? item : row))),
+                )
+              } catch {
+                // Stale row stays; next mount retries.
+              }
+            }),
+          )
+        }
       } catch {
         if (!cancelled) setItems([])
       } finally {
