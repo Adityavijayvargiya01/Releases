@@ -114,7 +114,6 @@ export function ReleasesView() {
       }
 
       if (!options?.force) {
-        // Tier 1: fresh memory — paint instantly, zero network.
         const fresh = recallRepo(key)
         if (fresh) {
           abortRef.current?.abort()
@@ -124,9 +123,6 @@ export function ReleasesView() {
           syncUrl()
           return
         }
-        // Tier 2: stale (expired memory or persisted disk) — paint now,
-        // refresh silently in the background. Repeat visits never stare at
-        // a skeleton.
         const stale = recallStaleRepo(key)
         if (stale) {
           abortRef.current?.abort()
@@ -142,13 +138,11 @@ export function ReleasesView() {
             setData(page)
             rememberRepo(key, page)
           } catch {
-            // Stale view stays up; the next open retries the refresh.
           }
           return
         }
       }
 
-      // Tier 3: cold — full loading state.
       abortRef.current?.abort()
       const controller = new AbortController()
       abortRef.current = controller
@@ -215,8 +209,6 @@ export function ReleasesView() {
     }
   }, [data, loadingMore])
 
-  // Restore the repository from a ?repo= link on first paint. State updates
-  // are deferred to a microtask so the effect body stays render-clean.
   useEffect(() => {
     if (bootedRef.current) return
     bootedRef.current = true
@@ -230,8 +222,6 @@ export function ReleasesView() {
     })
   }, [loadRepo])
 
-  // Warm the session cache for bookmarked repos while the boot splash
-  // plays, so opening one later is instant. Fire-and-forget, no state.
   useEffect(() => {
     if (savedRepos.repos.length > 0) {
       prefetchBookmarkedRepos(savedRepos.repos)
@@ -242,11 +232,8 @@ export function ReleasesView() {
     return () => abortRef.current?.abort()
   }, [])
 
-  // Clamp repo header description to 2 lines by default; only genuinely
-  // overflowing descriptions become tappable to expand.
   const description = data?.repo.description
   const descriptionRef = useRef<HTMLButtonElement>(null)
-  // Reset expanded state when navigating to a different repo.
   useEffect(() => {
     setDescriptionExpanded(false)
     setDescriptionClamped(false)
@@ -284,8 +271,6 @@ export function ReleasesView() {
     }
   }
 
-  // The sidebar only exists once the user bookmarks at least one repo; until
-  // then the single centered column keeps the landing view focused.
   const hasSidebar = mounted && savedRepos.repos.length > 0
 
   const savedReposProps: ComponentProps<typeof SavedRepos> = {
@@ -360,7 +345,26 @@ export function ReleasesView() {
 
         <div className="min-w-0 flex-1 px-4 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
-            <section className="flex flex-col gap-8 pt-12 sm:pt-16">
+            <header className="flex items-center justify-between pt-4 lg:hidden">
+              <div className="flex items-center gap-2.5 text-foreground">
+                <svg
+                  viewBox="0 0 256 256"
+                  aria-hidden
+                  className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
+                >
+                  <rect width="256" height="256" rx="56" fill="currentColor" />
+                  <path
+                    fill="var(--primary-foreground)"
+                    d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
+                  />
+                </svg>
+                <span className="font-jakarta text-[16px] font-semibold tracking-tight">
+                  Releases
+                </span>
+              </div>
+              <ThemePicker value={theme} onChange={handleThemeChange} />
+            </header>
+            <section className="flex flex-col gap-8 pt-8 sm:pt-10 lg:pt-16">
               <div className="animate-rise flex flex-col gap-3 text-center">
                 <h1 className="font-display font-bold text-3xl tracking-tight text-balance sm:text-4xl">
                   GitHub Changelogs, beautifully readable
@@ -374,9 +378,6 @@ export function ReleasesView() {
                 </p>
               </div>
 
-              {/* relative z-20: the .animate-rise fill creates stacking contexts on
-                  every section, so without this the release timeline below paints
-                  over the search dropdown (later DOM wins at equal z). */}
               <div
                 className="animate-rise relative z-20"
                 style={{ animationDelay: "80ms" }}
@@ -494,7 +495,6 @@ export function ReleasesView() {
                           type="button"
                           onClick={() => {
                             if (descriptionClamped || !descriptionExpanded) {
-                              // Re-check overflow on click; if truncated, toggle.
                               const el = descriptionRef.current
                               const isOverflowing = el
                                 ? el.scrollHeight > el.clientHeight + 1
