@@ -44,6 +44,27 @@ type Status = "idle" | "loading" | "success" | "error"
 
 const PER_PAGE = 20
 
+function ReleasesMark({ labelClassName }: { labelClassName: string }) {
+  return (
+    <div className="flex items-center gap-2.5 text-foreground">
+      <svg
+        viewBox="0 0 256 256"
+        aria-hidden
+        className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
+      >
+        <rect width="256" height="256" rx="56" fill="currentColor" />
+        <path
+          fill="var(--primary-foreground)"
+          d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
+        />
+      </svg>
+      <span className={cn("font-jakarta font-semibold tracking-tight", labelClassName)}>
+        Releases
+      </span>
+    </div>
+  )
+}
+
 export function ReleasesView() {
   const [status, setStatus] = useState<Status>("idle")
   const [data, setData] = useState<ReleasesPage | null>(null)
@@ -326,19 +347,8 @@ export function ReleasesView() {
                 <GithubLogo weight="duotone" className="size-6" aria-hidden />
               </a>
             </div>
-            <div className="flex shrink-0 items-center gap-3 px-3 py-3 text-foreground">
-              <svg
-                viewBox="0 0 256 256"
-                aria-hidden
-                className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
-              >
-                <rect width="256" height="256" rx="56" fill="currentColor" />
-                <path
-                  fill="var(--primary-foreground)"
-                  d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
-                />
-              </svg>
-              <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
+            <div className="flex shrink-0 items-center gap-3 px-3 py-3">
+              <ReleasesMark labelClassName="text-[18px]" />
               <ThemePicker value={theme} onChange={handleThemeChange} />
             </div>
           </aside>
@@ -346,22 +356,7 @@ export function ReleasesView() {
         <div className="min-w-0 flex-1 px-4 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
             <header className="flex items-center justify-between pt-4 lg:hidden">
-              <div className="flex items-center gap-2.5 text-foreground">
-                <svg
-                  viewBox="0 0 256 256"
-                  aria-hidden
-                  className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
-                >
-                  <rect width="256" height="256" rx="56" fill="currentColor" />
-                  <path
-                    fill="var(--primary-foreground)"
-                    d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
-                  />
-                </svg>
-                <span className="font-jakarta text-[16px] font-semibold tracking-tight">
-                  Releases
-                </span>
-              </div>
+              <ReleasesMark labelClassName="text-[16px]" />
               <ThemePicker value={theme} onChange={handleThemeChange} />
             </header>
             <section className="flex flex-col gap-8 pt-8 sm:pt-10 lg:pt-16">
