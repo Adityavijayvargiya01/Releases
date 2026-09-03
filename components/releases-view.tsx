@@ -345,8 +345,8 @@ export function ReleasesView() {
 
         <div className="min-w-0 flex-1 px-4 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
-            <header className="flex items-center justify-start gap-2.5 pt-4 lg:hidden">
-              <div className="flex items-center gap-2 text-foreground">
+            <header className="flex items-center justify-between pt-4 lg:hidden">
+              <div className="flex items-center gap-2.5 text-foreground">
                 <svg
                   viewBox="0 0 256 256"
                   aria-hidden
