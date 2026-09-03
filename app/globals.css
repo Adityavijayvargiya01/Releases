@@ -210,9 +210,52 @@
   animation: fade-in 0.45s var(--ease-smooth) both;
 }
 
+/* Boot splash: logo + wordmark fade in, hold, then fade out. */
+@keyframes boot-splash {
+  0% {
+    opacity: 0;
+    visibility: visible;
+  }
+  13% {
+    opacity: 1;
+  }
+  79% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes boot-mark {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-boot-splash {
+  animation: boot-splash 1.9s var(--ease-smooth) both;
+}
+
+.animate-boot-mark {
+  animation: boot-mark 1.9s var(--ease-expo) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
-  .animate-fade {
+  .animate-fade,
+  .animate-boot-splash,
+  .animate-boot-mark {
     animation: none;
   }
   .release-card-body {

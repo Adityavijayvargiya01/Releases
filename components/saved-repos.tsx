@@ -79,17 +79,18 @@ export function SavedRepos({
 
   if (variant === "sidebar") {
     return (
+      <section
+        aria-label="Bookmarks"
+        className="shrink-0 rounded-2xl border border-border bg-primary/15 p-1"
+      >
       <nav
         aria-label="Bookmarks"
-        className="flex flex-col gap-0.5"
+        className="flex flex-col gap-0.5 rounded-xl border border-border bg-background p-2"
         onDragEnd={clearDrag}
         onDragLeave={(e) => {
           if (e.currentTarget === e.target) clearDrag()
         }}
       >
-        <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-          Bookmarks
-        </p>
         {repos.map((saved, index) => {
           const name = `${saved.owner}/${saved.repo}`
           const isActive = activeKey === name.toLowerCase()
@@ -154,6 +155,7 @@ export function SavedRepos({
           )
         })}
       </nav>
+      </section>
     )
   }
 

@@ -12,6 +12,7 @@ import {
   XLogo,
 } from "@phosphor-icons/react"
 
+import { RecentUpdates } from "@/components/recent-updates"
 import { ReleaseCard } from "@/components/release-card"
 import { RepoForm } from "@/components/repo-form"
 import { SavedRepos } from "@/components/saved-repos"
@@ -28,6 +29,7 @@ import {
 } from "@/lib/github-url"
 import { cn } from "@/lib/utils"
 import { formatCompactNumber } from "@/lib/format"
+import { useLastVisit } from "@/lib/use-last-visit"
 import { useMounted } from "@/lib/use-mounted"
 import { useSavedRepos } from "@/lib/use-saved-repos"
 import type { ApiErrorPayload, ReleasesPage } from "@/lib/types"
@@ -71,6 +73,7 @@ export function ReleasesView() {
   const abortRef = useRef<AbortController | null>(null)
   const bootedRef = useRef(false)
   const savedRepos = useSavedRepos()
+  const lastVisit = useLastVisit()
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -281,6 +284,16 @@ export function ReleasesView() {
         <aside className="fixed top-6 bottom-3 left-0 z-30 hidden w-72 shrink-0 flex-col px-5 pb-3 max-lg:hidden lg:flex">
             <div className="flex-1 overflow-y-auto">
               <SavedRepos {...savedReposProps} variant="sidebar" />
+              <RecentUpdates
+                repos={savedRepos.repos}
+                lastVisit={lastVisit}
+                activeKey={activeKey}
+                onOpen={(saved) => {
+                  const name = formatRepoName(saved)
+                  setInputValue(name)
+                  void loadRepo(name)
+                }}
+              />
             </div>
             <div className="flex shrink-0 items-center gap-1 pl-1 pr-3 pb-1">
               <a
@@ -362,10 +375,21 @@ export function ReleasesView() {
 
               {hasSidebar ? (
                 <div
-                  className="animate-rise lg:hidden"
+                  className="animate-rise flex flex-col lg:hidden"
                   style={{ animationDelay: "140ms" }}
                 >
                   <SavedRepos {...savedReposProps} variant="strip" />
+                  <RecentUpdates
+                    repos={savedRepos.repos}
+                    lastVisit={lastVisit}
+                    activeKey={activeKey}
+                    className="mt-2"
+                    onOpen={(saved) => {
+                      const name = formatRepoName(saved)
+                      setInputValue(name)
+                      void loadRepo(name)
+                    }}
+                  />
                 </div>
               ) : null}
             </section>
