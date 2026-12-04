@@ -1,11 +1,24 @@
 "use client"
 
-import ReactMarkdown from "react-markdown"
+import { memo } from "react"
+import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { cn } from "@/lib/utils"
 
-export function ReleaseNotes({
+const REMARK_PLUGINS = [remarkGfm]
+
+const MARKDOWN_COMPONENTS: Components = {
+  a: ({ node: _node, ...props }) => (
+    <a {...props} target="_blank" rel="noopener noreferrer" />
+  ),
+  img: ({ node: _node, alt, ...props }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img {...props} alt={alt ?? ""} loading="lazy" decoding="async" />
+  ),
+}
+
+export const ReleaseNotes = memo(function ReleaseNotes({
   source,
   className,
 }: {
@@ -15,15 +28,11 @@ export function ReleaseNotes({
   return (
     <div className={cn("release-notes", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ node: _node, ...props }) => (
-            <a {...props} target="_blank" rel="noopener noreferrer" />
-          ),
-        }}
+        remarkPlugins={REMARK_PLUGINS}
+        components={MARKDOWN_COMPONENTS}
       >
         {source}
       </ReactMarkdown>
     </div>
   )
-}
+})

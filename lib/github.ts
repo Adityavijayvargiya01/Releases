@@ -1,3 +1,4 @@
+import { after } from "next/server"
 import type { Release, ReleaseAsset, RepoInfo, RepoSearchResult } from "@/lib/types"
 
 const API_BASE = "https://api.github.com"
@@ -87,12 +88,48 @@ function resetAtFor(bucket: Bucket): string | undefined {
 
 interface CacheEntry {
   etag: string | null
-  body: string
+  data: unknown
   freshUntil: number
 }
 
+const MAX_CACHE_ENTRIES = 200
+
 const memoryCache = new Map<string, CacheEntry>()
 const inflight = new Map<string, Promise<unknown>>()
+
+function getCached(url: string): CacheEntry | undefined {
+  const entry = memoryCache.get(url)
+  if (!entry) return undefined
+  // Refresh LRU recency on hit.
+  memoryCache.delete(url)
+  memoryCache.set(url, entry)
+  return entry
+}
+
+function setCached(url: string, entry: CacheEntry) {
+  if (memoryCache.has(url)) {
+    memoryCache.delete(url)
+  } else if (memoryCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = memoryCache.keys().next().value
+    if (oldest) memoryCache.delete(oldest)
+  }
+  memoryCache.set(url, entry)
+}
+
+function scheduleBackground(task: () => Promise<unknown>) {
+  try {
+    after(async () => {
+      try {
+        await task()
+      } catch {
+        // Best-effort background revalidation.
+      }
+    })
+  } catch {
+    // Fallback when invoked outside a Next.js request context.
+    void task().catch(() => {})
+  }
+}
 
 export interface FetchMeta {
   cache?: "HIT" | "MISS" | "REVALIDATED" | "STALE"
@@ -143,19 +180,19 @@ async function refresh<T>(
     response = await fetch(url, { headers, cache: "no-store" })
   } catch {
     // Network down — stale data beats a dead end.
-    if (cached) return JSON.parse(cached.body) as T
+    if (cached) return cached.data as T
     throw new GitHubError("Could not reach the GitHub API.", 0, "network")
   }
 
   noteRateLimit(bucket, response)
 
-  // 304 Not Modified: free revalidation, keep serving the cached body.
+  // 304 Not Modified: free revalidation, keep serving the cached data.
   if (response.status === 304 && cached) {
-    memoryCache.set(url, {
+    setCached(url, {
       ...cached,
       freshUntil: Date.now() + freshSeconds * 1000,
     })
-    return JSON.parse(cached.body) as T
+    return cached.data as T
   }
 
   if (response.status === 404) {
@@ -169,7 +206,7 @@ async function refresh<T>(
 
   if (response.status === 403 || response.status === 429) {
     // Quota exhausted — stale data over an error, when we have any.
-    if (cached) return JSON.parse(cached.body) as T
+    if (cached) return cached.data as T
     throw new GitHubError(
       "GitHub API rate limit exceeded. Try again shortly.",
       response.status,
@@ -179,7 +216,7 @@ async function refresh<T>(
   }
 
   if (!response.ok) {
-    if (cached) return JSON.parse(cached.body) as T
+    if (cached) return cached.data as T
     throw new GitHubError(
       `GitHub API returned an unexpected error (${response.status}).`,
       response.status,
@@ -187,13 +224,13 @@ async function refresh<T>(
     )
   }
 
-  const body = await response.text()
-  memoryCache.set(url, {
+  const data = (await response.json()) as T
+  setCached(url, {
     etag: response.headers.get("etag"),
-    body,
+    data,
     freshUntil: Date.now() + freshSeconds * 1000,
   })
-  return JSON.parse(body) as T
+  return data
 }
 
 async function ghFetch<T>(
@@ -204,13 +241,13 @@ async function ghFetch<T>(
   const meta = options?.meta
   const url = `${API_BASE}${path}`
   const bucket = bucketFor(path)
-  const cached = memoryCache.get(url)
+  const cached = getCached(url)
   const now = Date.now()
 
-  // 1. Fresh enough to serve instantly — no network, no quota.
+  // 1. Fresh enough to serve instantly — no network, no quota, no re-parsing.
   if (cached && now < cached.freshUntil) {
     if (meta) meta.cache = "HIT"
-    return JSON.parse(cached.body) as T
+    return cached.data as T
   }
 
   // 2. Quota exhausted — never touch the network; stale data or a fast,
@@ -218,7 +255,7 @@ async function ghFetch<T>(
   if (now < pauseUntil[bucket]) {
     if (cached) {
       if (meta) meta.cache = "STALE"
-      return JSON.parse(cached.body) as T
+      return cached.data as T
     }
     throw new GitHubError(
       "GitHub API rate limit exceeded. Try again shortly.",
@@ -229,11 +266,20 @@ async function ghFetch<T>(
   }
 
   // 3. Stale-while-revalidate — answer from cache now, refresh in the
-  //    background. The next request picks up the fresh copy.
+  //    background. Register inflight before yielding so parallel callers
+  //    share one refresh, and keep it alive with after() on serverless.
   if (cached) {
-    void refresh<T>(path, url, bucket, cached, freshSeconds).catch(() => {})
+    if (!inflight.has(url)) {
+      const task = refresh<T>(path, url, bucket, cached, freshSeconds).finally(
+        () => {
+          inflight.delete(url)
+        },
+      )
+      inflight.set(url, task as Promise<unknown>)
+      scheduleBackground(() => task)
+    }
     if (meta) meta.cache = "STALE"
-    return JSON.parse(cached.body) as T
+    return cached.data as T
   }
 
   // 4. Cold cache — ride an in-flight fetch or perform one.
@@ -331,6 +377,18 @@ export async function getReleases(
   page: number,
   perPage: number,
 ): Promise<{ releases: Release[]; hasMore: boolean }> {
+  // Reuse a warm default page-1 cache entry when a caller only wants fewer
+  // items (e.g. sidebar per_page=1), avoiding a duplicate upstream call.
+  if (page === 1 && perPage < 20) {
+    const fullUrl = `${API_BASE}/repos/${owner}/${repo}/releases?per_page=20&page=1`
+    const warm = getCached(fullUrl)
+    if (warm && Array.isArray(warm.data) && Date.now() < warm.freshUntil) {
+      const rawFull = warm.data as RawRelease[]
+      const releases = rawFull.slice(0, perPage).map(normalizeRelease)
+      return { releases, hasMore: rawFull.length > perPage || rawFull.length === 20 }
+    }
+  }
+
   const query = new URLSearchParams({
     per_page: String(perPage),
     page: String(page),

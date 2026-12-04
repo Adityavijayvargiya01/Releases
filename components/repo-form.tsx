@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  memo,
   useEffect,
   useId,
   useState,
@@ -10,9 +11,10 @@ import {
 import Image from "next/image"
 import { ArrowRight, MagnifyingGlass, Star } from "@phosphor-icons/react"
 
+import { preloadReleaseNotes } from "@/components/release-card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { parseRepoInput } from "@/lib/github-url"
+import { parseRepoInput, sizedAvatarUrl } from "@/lib/github-url"
 import { formatCompactNumber } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { RepoSearchResult } from "@/lib/types"
@@ -36,7 +38,7 @@ function rememberSearch(query: string, results: RepoSearchResult[]) {
 
 type SearchStatus = "idle" | "loading" | "done" | "error"
 
-export function RepoForm({
+export const RepoForm = memo(function RepoForm({
   value,
   onChange,
   onSubmit,
@@ -228,6 +230,7 @@ export function RepoForm({
                     >
                       <button
                         type="button"
+                        onPointerEnter={preloadReleaseNotes}
                         onClick={() => selectResult(result)}
                         className={cn(
                           "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150",
@@ -237,7 +240,7 @@ export function RepoForm({
                         )}
                       >
                         <Image
-                          src={result.avatarUrl}
+                          src={sizedAvatarUrl(result.avatarUrl, 64)}
                           alt=""
                           width={28}
                           height={28}
@@ -279,13 +282,15 @@ export function RepoForm({
             key={example}
             type="button"
             disabled={loading}
+            onPointerEnter={preloadReleaseNotes}
+            onFocus={preloadReleaseNotes}
             onClick={() => {
               onChange(example)
               onSubmit(example)
             }}
             className={cn(
               "min-h-9 rounded-full border border-border bg-card px-2.5 py-1.5 font-jakarta text-xs text-muted-foreground sm:min-h-7 sm:py-1",
-              "transition-all duration-200 hover:border-foreground/25 hover:text-foreground",
+              "transition-colors duration-200 hover:border-foreground/25 hover:text-foreground",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               "disabled:pointer-events-none disabled:opacity-50",
             )}
@@ -296,7 +301,7 @@ export function RepoForm({
       </div>
     </div>
   )
-}
+})
 
 function canSubmit(value: string, loading: boolean): boolean {
   return parseRepoInput(value) !== null && !loading

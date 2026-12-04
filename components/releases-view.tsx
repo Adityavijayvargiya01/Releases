@@ -12,7 +12,7 @@ import {
   XLogo,
 } from "@phosphor-icons/react"
 
-import { ReleaseCard } from "@/components/release-card"
+import { preloadReleaseNotes, ReleaseCard } from "@/components/release-card"
 import { RepoForm } from "@/components/repo-form"
 import { SavedRepos } from "@/components/saved-repos"
 import { ThemePicker, type ThemeId, THEMES } from "@/components/theme-picker"
@@ -25,9 +25,11 @@ import {
   parseRepoInput,
   repoCompareKey,
   repoReleasesUrl,
+  sizedAvatarUrl,
 } from "@/lib/github-url"
 import { cn } from "@/lib/utils"
 import {
+  fetchRepoPage,
   recallRepo,
   recallStaleRepo,
   rememberRepo,
@@ -56,7 +58,7 @@ export function ReleasesView() {
   const [theme, setTheme] = useState<ThemeId>("blue")
   const mounted = useMounted()
 
-  const abortRef = useRef<AbortController | null>(null)
+  const requestRef = useRef(0)
   const bootedRef = useRef(false)
   const savedRepos = useSavedRepos()
   const lastVisit = useLastVisit()
@@ -91,32 +93,22 @@ export function ReleasesView() {
       setInvalidInput(false)
 
       const key = repoCompareKey(parsed)
-      const url = `/api/releases?repo=${encodeURIComponent(formatRepoName(parsed))}&per_page=${PER_PAGE}`
+      const name = formatRepoName(parsed)
+      const requestId = ++requestRef.current
+      const stillCurrent = () => requestRef.current === requestId
       const syncUrl = () => {
         window.history.replaceState(
           null,
           "",
-          `/?repo=${encodeURIComponent(formatRepoName(parsed))}`,
+          `/?repo=${encodeURIComponent(name)}`,
         )
-      }
-
-      async function fetchPage(signal: AbortSignal): Promise<{
-        page: ReleasesPage | null
-        error: ApiErrorPayload | null
-      }> {
-        const response = await fetch(url, { signal })
-        const payload: unknown = await response.json()
-        if (!response.ok) {
-          return { page: null, error: payload as ApiErrorPayload }
-        }
-        return { page: payload as ReleasesPage, error: null }
       }
 
       if (!options?.force) {
         // Tier 1: fresh memory — paint instantly, zero network.
         const fresh = recallRepo(key)
         if (fresh) {
-          abortRef.current?.abort()
+          preloadReleaseNotes()
           setData(fresh)
           setError(null)
           setStatus("success")
@@ -128,55 +120,33 @@ export function ReleasesView() {
         // a skeleton.
         const stale = recallStaleRepo(key)
         if (stale) {
-          abortRef.current?.abort()
-          const controller = new AbortController()
-          abortRef.current = controller
+          preloadReleaseNotes()
           setData(stale)
           setError(null)
           setStatus("success")
           syncUrl()
-          try {
-            const { page } = await fetchPage(controller.signal)
-            if (!page || controller.signal.aborted) return
-            setData(page)
-            rememberRepo(key, page)
-          } catch {
-            // Stale view stays up; the next open retries the refresh.
-          }
+          const { page } = await fetchRepoPage(name, key, PER_PAGE)
+          if (!page || !stillCurrent()) return
+          setData(page)
           return
         }
       }
 
-      // Tier 3: cold — full loading state.
-      abortRef.current?.abort()
-      const controller = new AbortController()
-      abortRef.current = controller
-
+      // Tier 3: cold — full loading state. Shares any in-flight prefetch.
       setStatus("loading")
       setError(null)
 
-      try {
-        const { page, error } = await fetchPage(controller.signal)
-        if (!page) {
-          setError(error)
-          setStatus("error")
-          return
-        }
-        setData(page)
-        rememberRepo(key, page)
-        setStatus("success")
-        syncUrl()
-      } catch (cause) {
-        if (controller.signal.aborted) return
-        setError({
-          error:
-            cause instanceof Error
-              ? cause.message
-              : "Something went wrong while fetching releases.",
-          code: "network",
-        })
+      const { page, error } = await fetchRepoPage(name, key, PER_PAGE)
+      if (!stillCurrent()) return
+      if (!page) {
+        setError(error)
         setStatus("error")
+        return
       }
+      preloadReleaseNotes()
+      setData(page)
+      setStatus("success")
+      syncUrl()
     },
     [],
   )
@@ -237,18 +207,16 @@ export function ReleasesView() {
     }
   }, [savedRepos.repos])
 
-  useEffect(() => {
-    return () => abortRef.current?.abort()
-  }, [])
-
   // Clamp repo header description to 2 lines by default; only genuinely
   // overflowing descriptions become tappable to expand.
   const description = data?.repo.description
   const descriptionRef = useRef<HTMLButtonElement>(null)
   // Reset expanded state when navigating to a different repo.
   useEffect(() => {
-    setDescriptionExpanded(false)
-    setDescriptionClamped(false)
+    queueMicrotask(() => {
+      setDescriptionExpanded(false)
+      setDescriptionClamped(false)
+    })
   }, [description])
   useEffect(() => {
     if (!description || descriptionExpanded) return
@@ -468,7 +436,7 @@ export function ReleasesView() {
                   <div className="animate-rise flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                       <Image
-                        src={data.repo.ownerAvatarUrl}
+                        src={sizedAvatarUrl(data.repo.ownerAvatarUrl, 96)}
                         alt=""
                         width={48}
                         height={48}

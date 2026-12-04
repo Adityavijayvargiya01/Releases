@@ -20,14 +20,19 @@ const jakarta = Plus_Jakarta_Sans({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: false,
 })
 
-// Display face for the hero heading (205TF Exposure, variable EXPO axis).
+// Display face for the hero heading (205TF Exposure, Latin WOFF2 subset).
 const exposure = localFont({
-  src: "./fonts/205TF-Exposure-ExposureVAR.ttf",
+  src: "./fonts/205TF-Exposure.woff2",
   variable: "--font-display",
   display: "swap",
 })
+
+// Synchronous pre-paint theme application to prevent flash on sage/terracotta.
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("releases-theme");if(t==="sage"||t==="terracotta"||t==="blue"){document.documentElement.dataset.theme=t;}}catch(e){}})();`
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -75,6 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         "h-full antialiased font-sans",
         inter.variable,
@@ -83,6 +89,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         geistMono.variable,
       )}
     >
+      <head>
+        <link
+          rel="preconnect"
+          href="https://avatars.githubusercontent.com"
+          crossOrigin="anonymous"
+        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <BootSplash />
         {children}

@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { memo, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import {
   CalendarBlank,
@@ -9,20 +10,48 @@ import {
   GithubLogo,
 } from "@phosphor-icons/react"
 
-import { ReleaseNotes } from "@/components/release-notes"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatDate, formatRelativeTime } from "@/lib/format"
+import { sizedAvatarUrl } from "@/lib/github-url"
 import { cn } from "@/lib/utils"
 import type { Release, RepoInfo } from "@/lib/types"
 
-const COLLAPSED_MAX_HEIGHT = 264
+const ReleaseNotes = dynamic(
+  () => import("@/components/release-notes").then((m) => m.ReleaseNotes),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex flex-col gap-2 py-1" aria-hidden>
+        <div className="h-3 w-full rounded bg-muted/70" />
+        <div className="h-3 w-5/6 rounded bg-muted/70" />
+        <div className="h-3 w-2/3 rounded bg-muted/70" />
+      </div>
+    ),
+  },
+)
 
-function getLineCount(text: string): number {
-  return text.split("\n").length
+let releaseNotesPreloaded = false
+export function preloadReleaseNotes() {
+  if (releaseNotesPreloaded) return
+  releaseNotesPreloaded = true
+  void import("@/components/release-notes")
 }
 
-export function ReleaseCard({
+const COLLAPSED_MAX_HEIGHT = 264
+
+function hasMoreThanLines(text: string, limit: number): boolean {
+  let count = 1
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) {
+      count += 1
+      if (count > limit) return true
+    }
+  }
+  return false
+}
+
+export const ReleaseCard = memo(function ReleaseCard({
   release,
   isLatest,
   index,
@@ -44,17 +73,24 @@ export function ReleaseCard({
 
   const body = release.body?.trim() ?? ""
   const isLong =
-    body.length > 720 || getLineCount(body) > 24 || body.includes("![")
+    body.length > 720 || hasMoreThanLines(body, 24) || body.includes("![")
   const showToggle = isLong || body.includes("<!-- more -->")
 
-  const title =
-    release.name?.trim() || release.tagName
+  const title = release.name?.trim() || release.tagName
   const dateIso = release.publishedAt ?? release.createdAt
 
   return (
     <article
       className="animate-rise"
-      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+      style={{
+        animationDelay: `${Math.min(index, 8) * 40}ms`,
+        ...(index >= 3
+          ? {
+              contentVisibility: "auto",
+              containIntrinsicSize: "auto 320px",
+            }
+          : null),
+      }}
       aria-label={`${title}${isLatest ? " (latest release)" : ""}`}
     >
       <div className="rounded-4xl bg-card text-card-foreground shadow-md ring-1 ring-foreground/5 transition-shadow duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-lg">
@@ -70,7 +106,7 @@ export function ReleaseCard({
                     className="mr-1 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-muted py-0.5 pr-2 pl-0.5 text-xs font-medium transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <Image
-                      src={repo.ownerAvatarUrl}
+                      src={sizedAvatarUrl(repo.ownerAvatarUrl, 40)}
                       alt=""
                       width={18}
                       height={18}
@@ -119,7 +155,7 @@ export function ReleaseCard({
                     className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
                   >
                     <Image
-                      src={release.author.avatarUrl}
+                      src={sizedAvatarUrl(release.author.avatarUrl, 40)}
                       alt=""
                       width={16}
                       height={16}
@@ -189,4 +225,4 @@ export function ReleaseCard({
       </div>
     </article>
   )
-}
+})

@@ -4,8 +4,11 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 import { X } from "@phosphor-icons/react"
 
-import { formatRepoName, repoCompareKey } from "@/lib/github-url"
-import { recallRepo, recallStaleRepo } from "@/lib/client-repo-cache"
+import { ownerAvatarUrl, repoCompareKey } from "@/lib/github-url"
+import {
+  recallStaleRepo,
+  subscribeRepoCache,
+} from "@/lib/client-repo-cache"
 import { formatRelativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { ReleasesPage, SavedRepo } from "@/lib/types"
@@ -14,9 +17,6 @@ type LatestMeta = {
   publishedAt: string | null
   isNew: boolean
 }
-
-const FETCH_TTL_MS = 5 * 60 * 1000
-const latestCache = new Map<string, { data: ReleasesPage; storedAt: number }>()
 
 export function SavedRepos({
   repos,
@@ -47,8 +47,6 @@ export function SavedRepos({
       queueMicrotask(() => setLatestByKey({}))
       return
     }
-    let cancelled = false
-    const controller = new AbortController()
 
     function toMeta(page: ReleasesPage): LatestMeta | null {
       const latest = page.releases[0]
@@ -66,75 +64,47 @@ export function SavedRepos({
       }
     }
 
-    async function run() {
-      try {
-        const settled = await Promise.allSettled(
-          repos.map(async (saved) => {
-            const key = repoCompareKey(saved)
-            const cached = latestCache.get(key)
-            if (cached && Date.now() - cached.storedAt < FETCH_TTL_MS) {
-              return { key, page: cached.data, revalidate: false }
-            }
-            const warmed = recallRepo(key)
-            if (warmed && warmed.releases.length > 0) {
-              return { key, page: warmed, revalidate: false }
-            }
-            const stale = recallStaleRepo(key)
-            if (stale && stale.releases.length > 0) {
-              return { key, page: stale, revalidate: true }
-            }
-            const response = await fetch(
-              `/api/releases?repo=${encodeURIComponent(formatRepoName(saved))}&per_page=1`,
-              { signal: controller.signal },
-            )
-            if (!response.ok) throw new Error(`Failed: ${key}`)
-            const page = (await response.json()) as ReleasesPage
-            latestCache.set(key, { data: page, storedAt: Date.now() })
-            return { key, page, revalidate: false }
-          }),
-        )
-        if (cancelled) return
-        const next: Record<string, LatestMeta> = {}
-        const refresh: SavedRepo[] = []
-        for (const [index, result] of settled.entries()) {
-          if (result.status !== "fulfilled") continue
-          const { key, page, revalidate } = result.value
-          const meta = toMeta(page)
-          if (!meta) continue
-          next[key] = meta
-          if (revalidate) refresh.push(repos[index])
-        }
-        setLatestByKey(next)
-        if (refresh.length > 0) {
-          void Promise.allSettled(
-            refresh.map(async (saved) => {
-              try {
-                const key = repoCompareKey(saved)
-                const response = await fetch(
-                  `/api/releases?repo=${encodeURIComponent(formatRepoName(saved))}&per_page=1`,
-                  { signal: controller.signal },
-                )
-                if (!response.ok || cancelled) return
-                const page = (await response.json()) as ReleasesPage
-                latestCache.set(key, { data: page, storedAt: Date.now() })
-                const meta = toMeta(page)
-                if (!meta || cancelled) return
-                setLatestByKey((prev) => ({ ...prev, [key]: meta }))
-              } catch {
-                // Keep stale meta; next mount retries.
-              }
-            }),
-          )
-        }
-      } catch {
-        if (!cancelled) setLatestByKey({})
-      }
+    const initial: Record<string, LatestMeta> = {}
+    for (const saved of repos) {
+      const key = repoCompareKey(saved)
+      const page = recallStaleRepo(key)
+      const meta = page ? toMeta(page) : null
+      if (meta) initial[key] = meta
     }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      // Subscription updates that landed first win over this snapshot.
+      setLatestByKey((prev) => {
+        const next = { ...initial }
+        for (const saved of repos) {
+          const key = repoCompareKey(saved)
+          if (prev[key]) next[key] = prev[key]
+        }
+        return next
+      })
+    })
 
-    void run()
+    const unsubscribe = subscribeRepoCache((key, page) => {
+      if (cancelled) return
+      const meta = toMeta(page)
+      if (!meta) return
+      setLatestByKey((prev) => {
+        const current = prev[key]
+        if (
+          current &&
+          current.publishedAt === meta.publishedAt &&
+          current.isNew === meta.isNew
+        ) {
+          return prev
+        }
+        return { ...prev, [key]: meta }
+      })
+    })
+
     return () => {
       cancelled = true
-      controller.abort()
+      unsubscribe()
     }
   }, [repos, lastVisit, hydrated, variant])
 
@@ -246,7 +216,7 @@ export function SavedRepos({
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 pr-1 pl-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
                 <Image
-                  src={`https://github.com/${saved.owner}.png`}
+                  src={ownerAvatarUrl(saved.owner, 40)}
                   alt=""
                   width={20}
                   height={20}
@@ -357,7 +327,7 @@ export function SavedRepos({
               className="inline-flex h-full min-w-0 items-center gap-1.5 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Image
-                src={`https://github.com/${saved.owner}.png`}
+                src={ownerAvatarUrl(saved.owner, 40)}
                 alt=""
                 width={18}
                 height={18}

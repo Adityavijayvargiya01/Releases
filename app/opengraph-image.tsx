@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og"
 
-export const runtime = "edge"
 export const alt = "Releases — GitHub changelogs, beautifully readable"
 export const size = {
   width: 1200,

@@ -42,18 +42,24 @@ export function formatCompactRelativeTime(iso: string): string {
   return `${sign}${Math.round(abs / (86400 * 365))}y`
 }
 
+const dateFormatter = new Intl.DateTimeFormat("en", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+})
+
+const compactNumberFormatter = new Intl.NumberFormat("en", {
+  notation: "compact",
+})
+
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ""
-  return new Intl.DateTimeFormat("en", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(date)
+  return dateFormatter.format(date)
 }
 
 export function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat("en", { notation: "compact" }).format(value)
+  return compactNumberFormatter.format(value)
 }
 
 export function formatBytes(bytes: number): string {

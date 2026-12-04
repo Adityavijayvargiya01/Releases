@@ -12,6 +12,9 @@ const appleTouchIconPaths = [
 ]
 
 const nextConfig: NextConfig = {
+  experimental: {
+    optimizePackageImports: ["@phosphor-icons/react"],
+  },
   // Apple searches the site root for apple-touch-icon*.png when adding Favorites / Home Screen.
   // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
   async rewrites() {

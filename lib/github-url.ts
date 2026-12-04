@@ -57,3 +57,32 @@ export function repoReleasesUrl({ owner, repo }: ParsedRepo): string {
 export function repoCompareKey({ owner, repo }: ParsedRepo): string {
   return `${owner}/${repo}`.toLowerCase()
 }
+
+/**
+ * Request a right-sized avatar from GitHub's CDN instead of the default
+ * 460×460 image (cuts avatar transfer size by ~95% for small thumbnails).
+ */
+export function sizedAvatarUrl(url: string, size: number): string {
+  if (!url) return url
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname === "avatars.githubusercontent.com") {
+      parsed.searchParams.set("s", String(size))
+      return parsed.toString()
+    }
+    if (
+      (parsed.hostname === "github.com" || parsed.hostname === "www.github.com") &&
+      parsed.pathname.endsWith(".png")
+    ) {
+      parsed.searchParams.set("size", String(size))
+      return parsed.toString()
+    }
+  } catch {
+    // Return original URL if it isn't an absolute URL.
+  }
+  return url
+}
+
+export function ownerAvatarUrl(owner: string, size = 40): string {
+  return `https://github.com/${owner}.png?size=${size}`
+}

@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { cn } from "@/lib/utils"
 
 export const THEMES = [
@@ -22,7 +23,7 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]["id"]
 
-export function ThemePicker({
+export const ThemePicker = memo(function ThemePicker({
   value,
   onChange,
 }: {
@@ -58,4 +59,4 @@ export function ThemePicker({
         })}
     </div>
   )
-}
+})

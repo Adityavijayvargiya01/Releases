@@ -2,26 +2,31 @@
 
 import { formatRepoName, repoCompareKey } from "@/lib/github-url"
 import {
-  DISK_FRESH_MS,
+  CLIENT_REPO_TTL_MS,
   diskAgeMs,
+  fetchRepoPage,
   recallRepo,
-  rememberRepo,
 } from "@/lib/client-repo-cache"
-import type { ReleasesPage, SavedRepo } from "@/lib/types"
+import type { SavedRepo } from "@/lib/types"
 
 // Bookmarks are stored most-recent-first, so the slice naturally covers the
-// repos the user touches most. The cap bounds quota use: each repo costs two
-// upstream calls (repo + releases), and failures are silently ignored — a
-// missed prefetch just means a normal fetch on open.
-const PREFETCH_LIMIT = 10
+// repos the user touches most. Bounded concurrency keeps prefetching from
+// contending with critical initial assets or an active ?repo= navigation.
+const PREFETCH_LIMIT = 24
 const PREFETCH_PER_PAGE = 20
+const PREFETCH_CONCURRENCY = 3
 
 const attempted = new Set<string>()
 
+function scheduleWhenIdle(fn: () => void) {
+  if (typeof window === "undefined") return
+  window.requestIdleCallback(fn, { timeout: 400 })
+}
+
 /**
- * Warm the session cache for bookmarked repos in parallel. Fire-and-forget:
- * call it during the boot splash so data is usually ready before the user
- * opens anything. Never throws.
+ * Warm the session cache for bookmarked repos in the background with bounded
+ * concurrency. Uses the shared deduplicated fetcher so SavedRepos and
+ * ReleasesView automatically join in-flight requests instead of duplicating them.
  */
 export function prefetchBookmarkedRepos(repos: SavedRepo[]) {
   const targets = repos.slice(0, PREFETCH_LIMIT).filter((saved) => {
@@ -33,23 +38,22 @@ export function prefetchBookmarkedRepos(repos: SavedRepo[]) {
     // Persisted minutes ago — the open path serves it instantly and
     // revalidates on its own; skip the full-page prefetch.
     const age = diskAgeMs(key)
-    if (age !== null && age < DISK_FRESH_MS) return false
+    if (age !== null && age < CLIENT_REPO_TTL_MS) return false
     return true
   })
   if (targets.length === 0) return
 
-  void Promise.allSettled(
-    targets.map(async (saved) => {
-      try {
-        const response = await fetch(
-          `/api/releases?repo=${encodeURIComponent(formatRepoName(saved))}&per_page=${PREFETCH_PER_PAGE}`,
-        )
-        if (!response.ok) return
-        const page = (await response.json()) as ReleasesPage
-        rememberRepo(repoCompareKey(saved), page)
-      } catch {
-        // Opportunistic — opening the repo later fetches normally.
+  scheduleWhenIdle(() => {
+    let cursor = 0
+    const workerCount = Math.min(PREFETCH_CONCURRENCY, targets.length)
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (cursor < targets.length) {
+        const saved = targets[cursor++]
+        const key = repoCompareKey(saved)
+        if (recallRepo(key)) continue
+        await fetchRepoPage(formatRepoName(saved), key, PREFETCH_PER_PAGE)
       }
-    }),
-  )
+    })
+    void Promise.allSettled(workers)
+  })
 }
