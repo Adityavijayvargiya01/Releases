@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { Geist_Mono, Inter, Plus_Jakarta_Sans } from "next/font/google"
 import "./globals.css"
@@ -28,6 +28,13 @@ const exposure = localFont({
   variable: "--font-display",
   display: "swap",
 })
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#C8DFDB",
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://releases.adityavijayvargiya.me"),

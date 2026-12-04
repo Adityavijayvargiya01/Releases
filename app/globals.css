@@ -180,12 +180,20 @@
 :root {
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Strong ease-out for UI press / enter (emil-design-eng) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -203,11 +211,11 @@
 }
 
 .animate-rise {
-  animation: rise-in 0.6s var(--ease-expo) both;
+  animation: rise-in 220ms var(--ease-out) both;
 }
 
 .animate-fade {
-  animation: fade-in 0.45s var(--ease-smooth) both;
+  animation: fade-in 180ms var(--ease-out) both;
 }
 
 /* Boot splash: logo + wordmark fade in, hold, then fade out. */
@@ -253,7 +261,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
-  .animate-fade,
+  .animate-fade {
+    animation: fade-in 160ms ease both;
+  }
   .animate-boot-splash,
   .animate-boot-mark {
     animation: none;

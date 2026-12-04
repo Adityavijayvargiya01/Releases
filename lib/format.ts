@@ -26,6 +26,22 @@ export function formatRelativeTime(iso: string): string {
   return ""
 }
 
+/** Compact relative time for narrow rows ("2h", "3d") — avoids layout squeeze. */
+export function formatCompactRelativeTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ""
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000)
+  const abs = Math.abs(seconds)
+  const past = seconds <= 0
+  const sign = past ? "" : "+"
+  if (abs < 60) return past ? "now" : "soon"
+  if (abs < 3600) return `${sign}${Math.round(abs / 60)}m`
+  if (abs < 86400) return `${sign}${Math.round(abs / 3600)}h`
+  if (abs < 86400 * 30) return `${sign}${Math.round(abs / 86400)}d`
+  if (abs < 86400 * 365) return `${sign}${Math.round(abs / (86400 * 30))}mo`
+  return `${sign}${Math.round(abs / (86400 * 365))}y`
+}
+
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ""

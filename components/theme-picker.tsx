@@ -43,7 +43,7 @@ export function ThemePicker({
               title={`${theme.name} theme`}
               onClick={() => onChange(theme.id)}
               className={cn(
-                "flex size-6 items-center justify-center rounded-full transition-colors hover:bg-accent/60",
+                "flex size-6 touch-manipulation items-center justify-center rounded-full transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:bg-accent/60 active:scale-[0.97]",
               )}
             >
               <span

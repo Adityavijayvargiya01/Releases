@@ -12,7 +12,6 @@ import {
   XLogo,
 } from "@phosphor-icons/react"
 
-import { RecentUpdates } from "@/components/recent-updates"
 import { ReleaseCard } from "@/components/release-card"
 import { RepoForm } from "@/components/repo-form"
 import { SavedRepos } from "@/components/saved-repos"
@@ -292,6 +291,7 @@ export function ReleasesView() {
     repos: savedRepos.repos,
     hydrated: mounted,
     activeKey,
+    lastVisit,
     onOpen: (saved) => {
       const name = formatRepoName(saved)
       setInputValue(name)
@@ -306,20 +306,10 @@ export function ReleasesView() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="flex min-w-0 w-full flex-1 overflow-x-hidden lg:pl-72">
-        <aside className="fixed top-6 bottom-3 left-0 z-30 hidden w-72 shrink-0 flex-col px-5 pb-3 max-lg:hidden lg:flex">
-            <div className="flex-1 overflow-y-auto">
+      <main className="flex min-w-0 w-full flex-1 overflow-x-hidden lg:pl-[22rem]">
+        <aside className="fixed top-6 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-0 z-30 hidden w-[22rem] shrink-0 flex-col px-4 pb-3 max-lg:hidden lg:flex">
+            <div className="flex-1 overflow-y-auto overscroll-contain">
               <SavedRepos {...savedReposProps} variant="sidebar" />
-              <RecentUpdates
-                repos={savedRepos.repos}
-                lastVisit={lastVisit}
-                activeKey={activeKey}
-                onOpen={(saved) => {
-                  const name = formatRepoName(saved)
-                  setInputValue(name)
-                  void loadRepo(name)
-                }}
-              />
             </div>
             <div className="flex shrink-0 items-center gap-1 pl-1 pr-3 pb-1">
               <a
@@ -327,7 +317,7 @@ export function ReleasesView() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="X — @adityavijay01"
-                className="inline-flex items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
+                className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
               >
                 <XLogo weight="duotone" className="size-6" aria-hidden />
               </a>
@@ -336,7 +326,7 @@ export function ReleasesView() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub — Adityavijayvargiya01"
-                className="inline-flex items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
+                className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
               >
                 <GithubLogo weight="duotone" className="size-6" aria-hidden />
               </a>
@@ -405,17 +395,6 @@ export function ReleasesView() {
                   style={{ animationDelay: "140ms" }}
                 >
                   <SavedRepos {...savedReposProps} variant="strip" />
-                  <RecentUpdates
-                    repos={savedRepos.repos}
-                    lastVisit={lastVisit}
-                    activeKey={activeKey}
-                    className="mt-2"
-                    onOpen={(saved) => {
-                      const name = formatRepoName(saved)
-                      setInputValue(name)
-                      void loadRepo(name)
-                    }}
-                  />
                 </div>
               ) : null}
             </section>

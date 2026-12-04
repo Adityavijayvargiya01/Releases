@@ -54,10 +54,10 @@ export function ReleaseCard({
   return (
     <article
       className="animate-rise"
-      style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
       aria-label={`${title}${isLatest ? " (latest release)" : ""}`}
     >
-      <div className="rounded-4xl bg-card text-card-foreground shadow-md ring-1 ring-foreground/5 transition-shadow duration-300 hover:shadow-lg">
+      <div className="rounded-4xl bg-card text-card-foreground shadow-md ring-1 ring-foreground/5 transition-shadow duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-lg">
         <div className="flex flex-col gap-3 p-5 sm:p-6">
           <div className="relative flex flex-wrap items-start justify-between gap-x-2 gap-y-2 pr-10 sm:gap-x-4 sm:pr-0">
             <div className="flex min-w-0 flex-col gap-1.5">
