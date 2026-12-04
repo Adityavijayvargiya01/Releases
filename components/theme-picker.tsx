@@ -18,7 +18,6 @@ export const THEMES = [
     name: "Terracotta",
     colors: ["#B77466", "#FFE1AF", "#E2B59A", "#957C62"],
   },
-
 ] as const
 
 export type ThemeId = (typeof THEMES)[number]["id"]

@@ -306,64 +306,81 @@ export function ReleasesView() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="flex min-w-0 w-full flex-1 overflow-x-hidden lg:pl-[22rem]">
-        <aside className="fixed top-6 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-0 z-30 hidden w-[22rem] shrink-0 flex-col px-4 pb-3 max-lg:hidden lg:flex">
-            <div className="flex-1 overflow-y-auto overscroll-contain">
-              <SavedRepos {...savedReposProps} variant="sidebar" />
-            </div>
-            <div className="flex shrink-0 items-center gap-1 pl-1 pr-3 pb-1">
-              <a
-                href="https://x.com/adityavijay01"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="X — @adityavijay01"
-                className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
-              >
-                <XLogo weight="duotone" className="size-6" aria-hidden />
-              </a>
-              <a
-                href="https://github.com/Adityavijayvargiya01"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="GitHub — Adityavijayvargiya01"
-                className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
-              >
-                <GithubLogo weight="duotone" className="size-6" aria-hidden />
-              </a>
-            </div>
-            <div className="flex shrink-0 items-center gap-3 px-3 py-3 text-foreground">
-              <svg
-                viewBox="0 0 256 256"
-                aria-hidden
-                className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
-              >
-                <rect width="256" height="256" rx="56" fill="currentColor" />
-                <path
-                  fill="var(--primary-foreground)"
-                  d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
-                />
-              </svg>
-              <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
-              <ThemePicker value={theme} onChange={handleThemeChange} />
-            </div>
-          </aside>
+      <div className="fixed top-[max(0.75rem,env(safe-area-inset-top,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))] z-40 flex items-center gap-1.5 lg:hidden">
+        <ThemePicker value={theme} onChange={handleThemeChange} />
+      </div>
+      <main className="flex min-w-0 w-full flex-1 lg:pl-[26rem] lg:pr-[22rem]">
+        <aside className="fixed top-6 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-0 z-30 hidden w-[22rem] shrink-0 flex-col px-6 pb-3 max-lg:hidden lg:flex">
+          <div className="animate-rise flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain text-left">
+            <h1 className="font-display font-extrabold text-4xl leading-snug tracking-tight text-balance sm:text-5xl sm:leading-snug">
+              Github Changelogs But Better
+            </h1>
+            <p className="text-xs font-medium text-pretty leading-relaxed text-muted-foreground sm:text-sm">
+              Many open-source projects skip a changelog page and publish
+              release notes on GitHub instead. Introducing Releases, a fast,
+              cached changelog viewer for any GitHub repository, with
+              instant search, a clean release timeline, and bookmarks so you
+              can track repos just the way you want.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 pb-1">
+            <a
+              href="https://x.com/adityavijay01"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X — @adityavijay01"
+              className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
+            >
+              <XLogo weight="duotone" className="size-6" aria-hidden />
+            </a>
+            <a
+              href="https://github.com/Adityavijayvargiya01"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub — Adityavijayvargiya01"
+              className="inline-flex touch-manipulation items-center justify-center rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97]"
+            >
+              <GithubLogo weight="duotone" className="size-6" aria-hidden />
+            </a>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 py-3 text-foreground">
+            <svg
+              viewBox="0 0 256 256"
+              aria-hidden
+              className="size-6 shrink-0 rounded-[6px] text-primary shadow-sm"
+            >
+              <rect width="256" height="256" rx="56" fill="currentColor" />
+              <path
+                fill="var(--primary-foreground)"
+                d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"
+              />
+            </svg>
+            <span className="font-jakarta text-[18px] font-semibold tracking-tight">Releases</span>
+            <ThemePicker value={theme} onChange={handleThemeChange} />
+          </div>
+        </aside>
 
-        <div className="min-w-0 flex-1 px-4 sm:px-6">
-          <div className="mx-auto w-full max-w-3xl">
-            <section className="flex flex-col gap-8 pt-12 sm:pt-16">
-              <div className="animate-rise flex flex-col gap-3 text-center">
-                <h1 className="font-display font-bold text-3xl tracking-tight text-balance sm:text-4xl">
-                  GitHub Changelogs, beautifully readable
-                </h1>
-                <p className="mx-auto max-w-lg text-xs text-pretty leading-relaxed text-muted-foreground sm:text-sm">
-                  Many open-source projects skip a changelog page and publish
-                  release notes on GitHub instead. Introducing Releases, a fast,
-                  cached changelog viewer for any GitHub repository, with
-                  instant search, a clean release timeline, and bookmarks so you
-                  can track repos just the way you want.
-                </p>
-              </div>
+        <aside className="fixed top-6 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] right-0 z-30 hidden w-[22rem] shrink-0 flex-col px-4 pb-3 max-lg:hidden lg:flex">
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            <SavedRepos {...savedReposProps} variant="sidebar" />
+          </div>
+        </aside>
 
+        <div className="min-w-0 flex-1 px-4 pt-6 sm:px-6 lg:px-8">
+          <div className="w-full min-w-0 max-w-3xl overflow-x-hidden">
+            <div className="mb-8 flex flex-col gap-5 text-left lg:hidden">
+              <h1 className="font-display font-extrabold text-4xl leading-snug tracking-tight text-balance">
+                Github Changelogs But Better
+              </h1>
+              <p className="text-xs font-medium text-pretty leading-relaxed text-muted-foreground sm:text-sm">
+                Many open-source projects skip a changelog page and publish
+                release notes on GitHub instead. Introducing Releases, a fast,
+                cached changelog viewer for any GitHub repository, with
+                instant search, a clean release timeline, and bookmarks so you
+                can track repos just the way you want.
+              </p>
+            </div>
+            <section className="flex flex-col gap-8">
               {/* relative z-20: the .animate-rise fill creates stacking contexts on
                   every section, so without this the release timeline below paints
                   over the search dropdown (later DOM wins at equal z). */}
